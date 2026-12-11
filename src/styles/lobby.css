@@ -155,12 +155,12 @@
   border-color: var(--field-border);
   background: transparent;
 }
-.join-card .secondary-button:hover:not(:disabled) {
-  background: var(--pressed-bg);
-}
 .settings-summary .secondary-button {
   flex-shrink: 1;
   max-width: 100%;
+}
+.join-card .secondary-button:hover:not(:disabled) {
+  background: var(--pressed-bg);
 }
 .field {
   display: block;

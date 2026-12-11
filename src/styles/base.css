@@ -82,10 +82,6 @@ button {
 button {
   cursor: pointer;
 }
-button:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
-}
 button,
 input,
 select {
@@ -93,6 +89,10 @@ select {
 }
 button {
   touch-action: manipulation;
+}
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
 }
 button:focus-visible,
 input:focus-visible,

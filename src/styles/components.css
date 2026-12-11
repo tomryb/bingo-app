@@ -41,8 +41,10 @@
 }
 .room-heading > div,
 .board-heading > div,
-.player-chip > span:last-child,
 .summary-results li > span {
+  min-width: 0;
+}
+.player-chip > span:last-child {
   min-width: 0;
 }
 .secondary-button {
