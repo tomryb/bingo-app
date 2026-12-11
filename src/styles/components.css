@@ -8,7 +8,7 @@
   align-items: center;
 }
 .eyebrow {
-  color: var(--gold);
+  color: var(--accent);
   font-size: 0.6875rem;
   font-weight: 700;
   text-transform: uppercase;
@@ -20,7 +20,7 @@
   border: 1px solid var(--primary-border);
   border-radius: 0.6875rem;
   background: var(--primary);
-  color: var(--cream);
+  color: var(--primary-text);
   padding: 0.9375rem 1.25rem;
   font-weight: 700;
   box-shadow: 0 4px 0 var(--primary-shadow);
@@ -47,16 +47,16 @@
 }
 .secondary-button {
   min-height: 2.75rem;
-  color: #fff0da;
-  border: 1px solid #efcb8344;
-  background: #ffffff08;
+  color: var(--secondary-ink);
+  border: 1px solid color-mix(in srgb, var(--accent) 27%, transparent);
+  background: color-mix(in srgb, var(--page-text) 3%, transparent);
   padding: 0.625rem 1rem;
   border-radius: 0.5625rem;
   font-size: 0.75rem;
   flex-shrink: 0;
 }
 .secondary-button:hover {
-  background: #ffffff15;
+  background: color-mix(in srgb, var(--page-text) 8%, transparent);
 }
 .board-hint {
   color: var(--muted);

@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node --import tsx --test tests/board.test.ts tests/gameFlow.test.mts",
+    "test": "node --import tsx --test tests/board.test.ts tests/gameFlow.test.mts tests/roomSettings.test.mts tests/resume.test.mts",
     "start": "tsx index.ts",
     "dev": "nodemon --exec tsx index.ts"
   },

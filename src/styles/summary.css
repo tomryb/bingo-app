@@ -4,9 +4,9 @@
 }
 .summary-card {
   padding: 2.1875rem;
-  border: 1px solid #efcb8360;
+  border: 1px solid color-mix(in srgb, var(--accent) 37.5%, transparent);
   border-radius: 1.5rem;
-  background: #ffffff08;
+  background: color-mix(in srgb, var(--page-text) 3%, transparent);
   text-align: center;
   overflow-wrap: anywhere;
 }
@@ -22,7 +22,7 @@
   margin: 1rem 0;
 }
 .summary-winner {
-  color: var(--gold);
+  color: var(--accent);
   font-size: 1.5625rem;
   overflow-wrap: anywhere;
 }
@@ -38,12 +38,12 @@
   justify-content: space-between;
   gap: 0.75rem;
   padding: 0.9375rem 0;
-  border-bottom: 1px solid #efcb8329;
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 16%, transparent);
   overflow-wrap: anywhere;
 }
 .summary-results strong {
   white-space: nowrap;
-  color: var(--gold);
+  color: var(--accent);
 }
 .summary-leave {
   margin-top: 1.25rem;

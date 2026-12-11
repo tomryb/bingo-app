@@ -1,11 +1,21 @@
 import { toast } from "react-hot-toast";
 import { UI } from "../data/uiTexts";
+import type { OccasionId } from "../types/occasion";
+import { buildPagePath } from "../utils/pagePath";
 
-export default function CopyRoomButton({ roomId }: { roomId: string }) {
+interface CopyRoomButtonProps {
+  roomId: string;
+  occasion: OccasionId;
+}
+
+export default function CopyRoomButton({
+  roomId,
+  occasion,
+}: CopyRoomButtonProps) {
   async function copyRoom() {
     try {
       const roomUrl = new URL(
-        `/${encodeURIComponent(roomId)}`,
+        buildPagePath(occasion, roomId, false),
         window.location.origin,
       ).toString();
       await navigator.clipboard.writeText(roomUrl);

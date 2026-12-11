@@ -1,67 +1,76 @@
 # Bingo App
 
-Prosta multiplayerowa gra w **świąteczne (bożonarodzeniowe)** Bingo — gracze dołączają do pokoju i zaznaczają pola na własnych planszach. Serwer automatycznie wykrywa pierwsze BINGO i kończy rundę wszystkim. Pozostali dostają komunikaty o ruchach, ale ich kafelki nie zaznaczają się automatycznie.
+Prosta multiplayerowa gra w Bingo na różne **okazje** — Boże Narodzenie, Wielkanoc, Wakacje, Wesele i Sylwester. Gracze dołączają do pokoju i zaznaczają pola na własnych planszach. Serwer automatycznie wykrywa pierwsze BINGO i kończy rundę wszystkim. Pozostali dostają komunikaty o ruchach, ale ich kafelki nie zaznaczają się automatycznie.
 
 ## Zagraj
 
-Otwórz [Świąteczne Bingo](https://holiday-bingo-app.netlify.app/), wpisz nazwę gracza (imię lub pseudonim) i nazwę pokoju. Pozostali gracze otwierają tę samą aplikację i wpisują dokładnie tę samą nazwę pokoju oraz własne, różne nazwy graczy. Przycisk „Kopiuj nazwę pokoju” ułatwia przekazanie nazwy rodzinie.
+Otwórz [Bingo](https://holiday-bingo-app.netlify.app/), wybierz okazję i źródło haseł (gotowe dla okazji albo własne), a potem wpisz nazwę gracza (imię lub pseudonim) i nazwę pokoju. Pozostali gracze otwierają tę samą aplikację (najlepiej z linku do pokoju) i wpisują dokładnie tę samą nazwę pokoju oraz własne, różne nazwy graczy; przy dołączeniu do istniejącego pokoju obowiązują jego okazja i hasła. Przycisk „Kopiuj nazwę pokoju” ułatwia przekazanie nazwy rodzinie.
 
-Pokoje nie mają haseł ani kontroli dostępu — nazwa pokoju nie jest zabezpieczeniem. Odświeżenie strony lub utrata połączenia oznacza ponowne dołączenie i nową planszę. Restart backendu usuwa wszystkie pokoje.
+Pokoje nie mają haseł ani kontroli dostępu — nazwa pokoju nie jest zabezpieczeniem. Odświeżenie strony lub wyjście oznacza ponowne dołączenie i nową planszę. Krótka utrata połączenia (blokada ekranu, zmiana sieci, do 90 s) nie wyrzuca z gry: plansza i zaznaczenia wracają po odzyskaniu połączenia. Restart backendu usuwa wszystkie pokoje.
 
 ## Funkcje
 
-- Indywidualne plansze z hasłami autora (`src/data/texts.ts`): obecnie **3x3**, a **4x4** i **5x5** po uzupełnieniu puli przez autora.
+- **Okazje i motywy:** pięć kompletnych wariantów (wygląd, ikony, teksty interfejsu, instrukcja, podsumowania, tytuł karty). Ikona karty jest jedna dla wszystkich okazji — plansza bingo (`public/favicon.svg`). Wybór jest na osobnym ekranie przed lobby, gdzie można też wpisać imię gracza; „Zmień okazję” wraca do niego bez utraty imienia i nazwy pokoju.
+- **Źródło haseł:** „Gotowe dla tej okazji” (min. 30 haseł na okazję w `src/data/presets/`) albo „Własne” — zestaw autora z `src/data/texts.ts`, działający z każdym motywem.
+- Pokój ma jedną okazję i jedno źródło haseł, ustalane przez pierwszego gracza. Lobby pokazuje ustawienia istniejącego pokoju na żywo i blokuje ich zmianę; serwer odrzuca niezgodny wybór i podaje ustawienia pokoju.
+- Indywidualne plansze **3x3**, **4x4** i **5x5**; dostępne rozmiary zależą od puli (9 / 16 / 25 unikalnych haseł). Gotowe pule obsługują wszystkie trzy.
+- **Wznawianie sesji:** po utracie połączenia gracz ma 90 s na powrót. Pozostali widzą „brak połączenia”, po 30 s i 60 s dostają ostrzeżenie (toast, dźwięk i wibracja jak przy BINGO, jeśli włączone), a po 90 s gracz jest usuwany. Czas konfiguruje `RESUME_GRACE_MS`.
 - Zaznaczanie pól oraz informowanie innych graczy o zaznaczeniach
 - Serwer potwierdza pełny stan własnej planszy po ruchu. Podczas oczekiwania kolejne kliknięcia są zablokowane; po timeout można ponowić potwierdzenie bez ponownego przełączania pola ani podwójnego powiadomienia innych.
 - Automatyczne wykrywanie zwycięstwa przez serwer, lokalne podświetlenie zwycięskiej linii i wspólne podsumowanie.
-- Żyjąca lista graczy w pokoju (dołączanie/wyjście aktualizowane na bieżąco)
+- Żyjąca lista graczy w pokoju (dołączanie/wyjście i utrata połączenia aktualizowane na bieżąco); gracz bez połączenia jest wyszarzony, ma przerywane obramowanie awatara, znaczek 📵 i dopisek „(brak połączenia)” — stan nie opiera się na samym kolorze.
+- Nazwa pokoju „podsumowanie” jest zarezerwowana (jest częścią adresu podsumowania); formularz i serwer ją odrzucają.
 - Kopiowanie samej nazwy pokoju w grze i podsumowaniu, aby wysłać ją pozostałym graczom.
-- Responsywny interfejs dostosowany do urządzeń mobilnych i desktopów, w świątecznej kolorystyce (czerwień/zieleń) i z emoji na kafelkach
+- Responsywny interfejs dostosowany do urządzeń mobilnych i desktopów; każdy motyw ma własną paletę, ikony na kafelkach i dekoracje (CSS/SVG, bez zewnętrznych zasobów, z poszanowaniem `prefers-reduced-motion`).
 - Na telefonach pola formularza mają czcionkę 16 px (bez automatycznego zoomu formularza na iOS), przyciski co najmniej 44 px wysokości, a układ uwzględnia bezpieczne obszary ekranu.
 - Każdy gracz otrzymuje od serwera własny, losowy zestaw i układ haseł, bez powtórzeń na planszy i identycznych plansz w pokoju.
-- Używane są wyłącznie hasła wpisane w `src/data/texts.ts`. Przy obecnych 13 hasłach dostępna jest plansza 3x3; 4x4 wymaga co najmniej 16, a 5x5 co najmniej 25 haseł.
+- Własna pula (`src/data/texts.ts`) ma obecnie 16 haseł: dostępne są plansze 3x3 i 4x4; 5x5 wymaga co najmniej 25 haseł. Nie dopisujemy brakujących treści po cichu.
 - Pierwszy gracz ustala rozmiar pokoju. Po wpisaniu nazwy istniejącego pokoju formularz pokazuje jego rozmiar i blokuje wybór; serwer zawsze dopasowuje planszę do pokoju, również przy równoczesnym dołączaniu. Po wyjściu ostatniego gracza pokój znika i rozmiar można wybrać na nowo.
 - Utworzenie lub dołączenie nie wymaga zakończenia podglądu ustawień: brak odpowiedzi podglądu pokazuje ostrzeżenie, ale nie blokuje formularza. Nieistniejący pokój powstaje automatycznie przy pierwszym dołączeniu.
-- Nowe dołączenie (także po odświeżeniu lub utracie połączenia) rozpoczyna nową planszę z pustymi zaznaczeniami. Ustawienia pokoju i imię pozostają zapisane.
+- Nowe dołączenie (także po odświeżeniu) rozpoczyna nową planszę z pustymi zaznaczeniami. Ustawienia, okazja, imię i pokój pozostają zapisane w karcie.
 
 ## Ważne pliki
 
 Treści aplikacji są rozdzielone w `src/data/`:
 
-- `texts.ts` — Twoje hasła na kafelkach (wspólne dla klienta i serwera).
-- `summaryMessages.ts` — 10 tekstów podsumowania w liczbie pojedynczej i mnogiej oraz tekst solo.
-- `icons.ts` — ikonki interfejsu i kolejność ikon na kafelkach.
-- `uiTexts.ts` — etykiety, opisy, powiadomienia i szablony komunikatów interfejsu.
+- `occasionIds.ts` — identyfikatory okazji i źródeł haseł oraz ustawienia domyślne.
+- `occasions/` — po jednym pliku na okazję: nazwa, opis, teksty interfejsu, instrukcja, ikony (w tym 10 ikon kafelków), komunikaty podsumowania i kolor paska przeglądarki.
+- `presets/` — gotowe pule haseł dla każdej okazji (min. 30 unikalnych haseł).
+- `texts.ts` — Twoje własne hasła na kafelkach (wspólne dla klienta i serwera).
+- `icons.ts` — wspólne ikony interfejsu niezależne od okazji.
+- `uiTexts.ts` — neutralne etykiety, opisy, powiadomienia i szablony komunikatów interfejsu.
 - `playerMessages.ts` — neutralne czasowniki komunikatów graczy.
-- `instructions.ts` — kroki instrukcji gry.
 - `boardSizes.ts` — dostępne warianty rozmiaru i ich nazwy.
 - `notificationFeedback.ts` — treści ustawień, melodie i wzorce wibracji.
 
 Komponenty renderują te dane, a `src/shared/` i `src/utils/` zawierają logikę ich przetwarzania.
 
+- `src/shared/textPools.ts` — wybór puli haseł dla ustawień pokoju, jej wersja i dostępne rozmiary (wspólne dla klienta i serwera).
 - `src/components/BingoBoard.tsx` — logika i UI planszy
-- `src/components/` — osobne widoki lobby, gry, podsumowania i ustawień sygnałów
-- `src/hooks/` — sesja Socket.IO, podgląd pokoju, preferencje, adres widoku i sterowanie sygnałami
+- `src/components/` — osobne widoki wyboru okazji, lobby, gry, podsumowania i ustawień sygnałów
+- `src/hooks/` — sesja Socket.IO i wznawianie, podgląd pokoju, preferencje, motyw okazji, adres widoku i sterowanie sygnałami
 - `src/services/notificationFeedback.ts` — Web Audio i opcjonalne wibracje, bez systemowego push
-- `src/index.css` — importy zwykłego CSS z `src/styles/`: baza, wspólne elementy, layout, lobby, gra, podsumowanie i powiadomienia; bez Tailwinda
-- `src/shared/limits.ts` — wspólne limity długości imienia i pokoju dla formularza i backendu
-- `server/index.ts` — uruchomienie serwera; logika gry i walidacja żądań są w osobnych modułach backendu
+- `src/services/resumeSession.ts` — token wznawiania sesji w `sessionStorage`
+- `src/index.css` — importy zwykłego CSS z `src/styles/`: baza, wspólne elementy, layout, lobby, gra, podsumowanie, powiadomienia i motywy z `src/styles/themes/`; bez Tailwinda
+- `src/shared/limits.ts` — wspólne limity długości imienia, pokoju i tokenu dla formularza i backendu
+- `server/index.ts` — uruchomienie serwera; logika gry (`gameSocket.ts`), stan pokoju (`roomState.ts`), obecność i karencja (`presence.ts`) oraz walidacja żądań są w osobnych modułach backendu
 
 ## Rundy i podsumowanie
 
 - Komunikaty są zawsze neutralne: „Ania zaznacza”, „Kuba dołącza do pokoju”, „Alex opuszcza pokój”. Powiadomienia o wejściu i wyjściu są widoczne w grze oraz w podsumowaniu.
 - Serwer wykrywa pierwszą pełną linię po zaznaczeniu kafelka i kończy rundę wszystkim. Dalsze zaznaczenia są blokowane.
 - Lokalna linia BINGO pokazuje jedynie oczekiwanie na wynik. Zwycięzcę ogłasza dopiero serwer, również przy równoczesnym BINGO kilku graczy.
-- W grze adres zawiera nazwę pokoju (`/wigilia`), a w podsumowaniu `/wigilia/podsumowanie`, bez `#`. Znaki specjalne są kodowane w URL. Adres opisuje widok, nie przywraca sesji po odświeżeniu. Reguła SPA w `netlify.toml` kieruje ścieżki bez istniejącego pliku do `index.html`, aby bezpośrednie otwarcie lub odświeżenie nie kończyło się błędem 404.
+- W grze adres zawiera okazję i nazwę pokoju (`/easter/wigilia`), a w podsumowaniu `/easter/wigilia/podsumowanie`, bez `#`. Znaki specjalne są kodowane w URL. Adres opisuje widok, nie przywraca sesji po odświeżeniu; starsze linki bez okazji (`/wigilia`) nadal otwierają pokój. Reguła SPA w `netlify.toml` kieruje ścieżki bez istniejącego pliku do `index.html`, aby bezpośrednie otwarcie lub odświeżenie nie kończyło się błędem 404.
 - W podsumowaniu zwycięzca jest pierwszy u każdego i widać liczbę zaznaczeń poszczególnych graczy.
-- Podsumowanie wybiera jeden z 10 żartobliwych świątecznych tekstów z nazwami pozostałych graczy (dokładnie takimi, jakie wpisano w grze). Tekst jest wspólny i stały dla danej rundy; gra solo ma osobny komunikat.
-- „Zagrajmy ponownie” oznacza gotowość. Gdy wszyscy obecni ją potwierdzą, serwer losuje nowe plansze, zeruje zaznaczenia i przenosi wszystkich do widoku pokoju.
+- Podsumowanie wybiera jeden z 10 żartobliwych tekstów okazji pokoju z nazwami pozostałych graczy (dokładnie takimi, jakie wpisano w grze). Tekst jest wspólny i stały dla danej rundy; gra solo ma osobny komunikat.
+- „Zagrajmy ponownie” oznacza gotowość. Gdy wszyscy obecni ją potwierdzą, serwer losuje nowe plansze z tej samej puli, zeruje zaznaczenia i przenosi wszystkich do widoku pokoju. Gracz bez połączenia (w trakcie 90 s karencji) nadal się liczy; po jej upływie przestaje blokować rewanż.
 - Osoba dołączająca po finale widzi podsumowanie i może potwierdzić gotowość. Wyjście lub rozłączenie usuwa ją z oczekujących na rewanż.
-- Po wyjściu lub wykrytym rozłączeniu serwer usuwa planszę i zaznaczenia tej osoby; powrót oznacza nową planszę z pustymi zaznaczeniami. Nie zmienia to plansz pozostałych osób. Wyniki już zakończonej rundy pozostają w podsumowaniu jako zapis finału. Po wyjściu ostatniej osoby pokój jest usuwany.
-- Lista graczy rozpoznaje osoby po ID połączenia. Imię musi być unikalne wśród obecnych graczy w danym pokoju (bez rozróżniania wielkości liter i skrajnych spacji). Zajęte imię powoduje odmowę dołączenia z sugestią dopisania liczby. Wyjście lub wykryte rozłączenie zwalnia imię; w innym pokoju można używać tego samego imienia.
+- Jawne wyjście („Wyjdź”, zamknięcie karty) usuwa planszę i zaznaczenia od razu. Utrata połączenia (zerwana sieć, blokada ekranu) rozpoczyna 90-sekundową karencję: miejsce, plansza, zaznaczenia, imię i gotowość są zachowane, a pozostali widzą „brak połączenia”. Po 30 s i 60 s dostają ostrzeżenie z sygnałem jak przy BINGO, a po 90 s gracz jest usuwany jak po wyjściu. Powrót w tym czasie przywraca planszę, zaznaczenia i widok (także podsumowanie po finale); gracz bez połączenia nie może zaznaczać ani wygrać. Wyniki już zakończonej rundy pozostają w podsumowaniu jako zapis finału. Po wyjściu ostatniej osoby (lub po upływie jej karencji) pokój jest usuwany.
+- Lista graczy rozpoznaje osoby po ID połączenia (po wznowieniu sesji dostaje ono nowy identyfikator, a kolejność graczy zostaje). Imię musi być unikalne wśród obecnych graczy w danym pokoju, także w trakcie karencji (bez rozróżniania wielkości liter i skrajnych spacji). Zajęte imię powoduje odmowę dołączenia z sugestią dopisania liczby. Wyjście lub usunięcie po karencji zwalnia imię; w innym pokoju można używać tego samego imienia.
 - Dołączanie ma limit 8 sekund. Brak potwierdzenia odblokowuje formularz; spóźnione odpowiedzi poprzedniej próby nie zastępują nowej sesji.
-- Imię, pokój i rozmiar są zapisywane w `sessionStorage` danej karty, nie w `localStorage`. Odświeżenie zachowuje preferencje; zwykła nowa karta zaczyna z pustym imieniem i pokojem. Przywracanie sesji lub duplikowanie karty przez przeglądarkę może zachować dane. Stare wpisy w `localStorage` nie są odczytywane.
-- Otwarcie adresu pokoju lub jego podsumowania uzupełnia nazwę pokoju w formularzu, również gdy karta ma zapisaną inną nazwę. Nie przywraca sesji ani nie dołącza automatycznie; adres wraca do strony głównej. Przycisk kopiowania nadal kopiuje samą nazwę pokoju.
+- Imię, pokój, rozmiar, okazja i źródło haseł są zapisywane w `sessionStorage` danej karty, nie w `localStorage`. Odświeżenie zachowuje preferencje (także wybór okazji); zwykła nowa karta zaczyna od ekranu wyboru okazji z pustym imieniem i pokojem. Przywracanie sesji lub duplikowanie karty przez przeglądarkę może zachować dane. Stare wpisy w `localStorage` nie są odczytywane. Nieprawidłowy zapisany wybór okazji jest usuwany z informacją, a nie zastępowany po cichu.
+- Otwarcie adresu pokoju lub jego podsumowania uzupełnia nazwę pokoju w formularzu, pomija ekran wyboru okazji i nie dołącza automatycznie; adres wraca do strony głównej. Okazja z adresu (`/easter/pokój`) wybiera motyw lobby, ale ustawienia istniejącego pokoju mają pierwszeństwo — po dołączeniu adres jest dopasowany do okazji pokoju. Przycisk kopiowania kopiuje pełny adres pokoju z okazją.
+- Token wznawiania sesji jest w `sessionStorage` karty i jest usuwany przy jawnym wyjściu i zamknięciu karty. Gdy przeglądarka (zwłaszcza mobilna) zamknie kartę bez sygnału, powrót w ciągu 90 s przywraca grę.
 - Niedostępny `sessionStorage` nie blokuje gry: preferencje pozostają w pamięci React, a interfejs informuje o braku zapisu.
 - Zmiana widoku przenosi fokus na jego nagłówek.
 
@@ -76,16 +85,17 @@ Komponenty renderują te dane, a `src/shared/` i `src/utils/` zawierają logikę
 - `npm run verify:fix` — Biome z bezpiecznymi poprawkami, następnie typecheck frontendu i backendu. Niepowodzenie pierwszego kroku zatrzymuje drugi.
 - Wszystkie komendy Biome oraz pre-commit używają `--error-on-warnings`; pozostałe błędy i ostrzeżenia kończą kontrolę niepowodzeniem.
 - `npm run typecheck` — TypeScript: frontend, backend oraz testy `.mts` przez `tsconfig.tests.json`.
-- `npm test` — 32 testy jednostkowe/integracyjne, kolejno frontend/narzędzia i backend; wymagają zależności obu pakietów. Bez uruchamiania przeglądarki.
-- `npm run test:frontend` — 15 testów jednostkowych w `tests/unit/`: sygnały, walidacja przydziału planszy, kontrola commita oraz oczekiwanie na publikację i błędy API hostingów. Nie są to testy interfejsu w przeglądarce.
-- `npm run test:backend` lub `npm test --prefix server` — 17 testów w `server/tests/`: losowanie, wspólne reguły/dane gry i integracja Socket.IO, w tym potwierdzanie i ponawianie ruchów, zajęte nazwy graczy, nieprawidłowe komunikaty, błędne/spóźnione ruchy, równoczesne BINGO i rozłączenia.
+- `npm test` — 76 testów jednostkowych/integracyjnych, kolejno frontend/narzędzia (39) i backend (37); wymagają zależności obu pakietów. Bez uruchamiania przeglądarki.
+- `npm run test:frontend` — 39 testów jednostkowych w `tests/unit/`: sygnały, katalog okazji i gotowe pule (min. 30 unikalnych haseł, rozmiary, wersje zestawów, kompletność treści, komunikaty podsumowania), walidacja przydziału planszy, adresy z okazją i zarezerwowana nazwa pokoju (`pagePath`), token wznawiania sesji, kontrakt motywów CSS (komplet tokenów, kontrast WCAG AA, brak kolorów na sztywno, jedna ikona karty), kontrola commita oraz oczekiwanie na publikację i błędy API hostingów. Nie są to testy interfejsu w przeglądarce.
+- `npm run test:backend` lub `npm test --prefix server` — 37 testów w `server/tests/`: losowanie, wspólne reguły/dane gry, integracja Socket.IO (potwierdzanie i ponawianie ruchów, zajęte nazwy, nieprawidłowe komunikaty, równoczesne BINGO, rozłączenia), pokoje dla pięciu okazji i obu źródeł haseł (`roomSettings.test.mts`) oraz wznawianie sesji z ostrzeżeniami po 1/3 i 2/3 karencji (`resume.test.mts`; wspólne narzędzia w `helpers.mts`).
 - `npm run test:e2e:install` — pobranie Chromium, Firefox i WebKit do Playwright (ponów po aktualizacji Playwright); na Linux CI może być potrzebne `npx playwright install --with-deps chromium firefox webkit`.
-- `npm run test:e2e` — 14 scenariuszy w 5 projektach (70 wykonań): Chromium, Firefox, WebKit oraz emulowane Pixel 7 i iPhone 13. Gra/rewanż, oczekiwanie na wynik BINGO, utrata potwierdzenia ruchu i retry, adresy bez `#` i uzupełnianie nazwy pokoju z adresu, fokus, sessionStorage (odświeżenie, nowa karta i błędy zapisu/odczytu), blokowanie zajętych nazw, kopiowanie nazwy pokoju i błąd schowka, odrzucenie/timeout dołączania, utrata połączenia i RWD z powiększonym tekstem.
+- `npm run test:e2e` — 38 scenariuszy w 5 projektach (190 wykonań, z czego 2 pomijane: nawigacja klawiaturą w selectcie na urządzeniach dotykowych, które używają natywnego pickera): Chromium, Firefox, WebKit oraz emulowane Pixel 7 i iPhone 13. Gra/rewanż, oczekiwanie na wynik BINGO, utrata potwierdzenia ruchu i retry, adresy z okazją i starsze linki, zarezerwowana nazwa pokoju, fokus, sessionStorage (także nieprawidłowy zapisany wybór okazji), blokowanie zajętych nazw, schowek, odrzucenie/timeout dołączania, utrata połączenia, ekran wyboru okazji z imieniem gracza, pełna runda dwóch graczy dla każdej okazji, własne hasła, ustawienia pokoju na żywo i po wyścigu, wznawianie po krótkiej utracie sieci (wymuszone przerwaniem gniazda strony, we wszystkich silnikach) i RWD (lobby, wybór okazji, gra) z powiększonym tekstem.
+- `npm run test:visual` — porównanie zrzutów ekranu pięciu motywów (wybór, lobby, gra, podsumowanie; 390 i 1280 px) w Chromium. Wzorce są specyficzne dla systemu i duże, więc nie trafiają do Git: zatwierdź je lokalnie świadomie komendą `npm run test:visual:update`, a potem uruchamiaj `npm run test:visual`. Nie wchodzi w `test:all`.
 - `npm run test:all` — testy jednostkowe/integracyjne oraz E2E.
 - Pre-commit hook (Husky + lint-staged) uruchamia `biome check --write` dla plików JS/TS/JSX/TSX (także MTS/CTS), JSON/JSONC, CSS, Markdown, YAML i HTML dodanych do staging area, następnie pełny typecheck aplikacji i testów. Poprawki formatowania i bezpieczne poprawki lintowania są automatycznie dodawane do tego samego commita; nie trzeba wykonywać ponownego `git add` ani cofać commita. Wynik Biome jest widoczny także przy sukcesie. Pozostałe ostrzeżenia Biome lub błędy którejkolwiek kontroli blokują commit.
 - Biome ma konfigurację w `biome.json` i pomija pliki ignorowane przez Git oraz lockfile. Markdown nie jest objęty skonfigurowanym formatowaniem.
 
-Playwright sam uruchamia i zatrzymuje backend oraz Vite na testowych portach **3199** i **5189**.
+Playwright sam uruchamia i zatrzymuje backend (z `RESUME_GRACE_MS=20000`) oraz Vite na testowych portach **3199** i **5189**.
 Porty muszą być wolne; test nie wykorzystuje istniejących serwerów ani pokoi.
 Konfiguracja znajduje się w `playwright.config.mts`; testy i konfiguracja E2E są objęte `typecheck`.
 Po niepowodzeniu ślad diagnostyczny trafia do ignorowanego `test-results/`.
@@ -93,9 +103,9 @@ Testy jednostkowe są w `tests/unit/*.test.mts`, a przeglądarkowe w `tests/e2e/
 WebKit sprawdza silnik Safari, a Chromium silnik używany m.in. przez Chrome i Edge — nie są to testy zainstalowanych, markowych przeglądarek ani prawdziwego iPhone'a.
 Wybrany silnik można uruchomić osobno, np. `npm run test:e2e -- --project=firefox`.
 Projekty mobilne: `--project=mobile-chromium` i `--project=mobile-webkit`; emulacja nie zastępuje testów na fizycznych telefonach.
-Testy RWD sprawdzają lobby, grę i podsumowanie przy szerokościach 320/390/768/1280 px oraz bazowym tekście 16/32 px.
+Testy RWD sprawdzają wybór okazji, lobby, grę i podsumowanie dla każdego motywu przy szerokościach 320/390/768/1280 px oraz bazowym tekście 16/32 px.
 Style używają `rem` dla typografii i wymiarów zależnych od tekstu, `em` w breakpointach oraz `%`/`fr` dla płynnych układów. Cienkie obramowania i dekoracyjne efekty pozostają w px.
-Reset przeglądarkowy i tokeny kolorów są w `src/styles/base.css`; nie wymagają Tailwinda ani dodatkowej konfiguracji PostCSS.
+Reset przeglądarkowy jest w `src/styles/base.css`, a tokeny kolorów i dekoracje każdego motywu w `src/styles/themes/<okazja>.css`; nie wymagają Tailwinda ani dodatkowej konfiguracji PostCSS. Nowy motyw wymaga kompletu tokenów (patrz test `tests/unit/themes.test.mts`).
 Workflow `.github/workflows/verify.yml` uruchamia kontrole, wszystkie testy i build dla PR-ów do `master` oraz pushów na `master`. Push na gałąź roboczą bez PR nie uruchamia Verify; kolejne zmiany w otwartym PR uruchamiają kontrolę PR, bez dodatkowego przebiegu push.
 
 `.gitattributes` utrzymuje pliki tekstowe z końcami linii LF także na Windows, zgodnie z Biome (wyjątek: skrypty `.bat` i `.cmd` używają CRLF). Nie wyłączaj kontroli formatowania z powodu lokalnej konwersji końców linii.
@@ -181,8 +191,9 @@ Uwaga: wszystko co zaczyna się od `VITE_` trafia do bundla i jest publiczne —
 ### Backend
 
 - `PORT` — port nasłuchiwania serwera (na Render ustawiany automatycznie; lokalnie fallback `3001`).
+- `RESUME_GRACE_MS` — czas w milisekundach, przez który gracz po utracie połączenia może wrócić do gry (domyślnie `90000`; `0` wyłącza wznawianie sesji). Ostrzeżenia dla pozostałych graczy przychodzą po 1/3 i 2/3 tego czasu.
 
-Backend nie wczytuje automatycznie `server/.env`. Ustaw `PORT` w środowisku procesu, np. `$env:PORT="3001"` w PowerShell, lub w panelu hostingu.
+Backend nie wczytuje automatycznie `server/.env`. Ustaw `PORT` i opcjonalnie `RESUME_GRACE_MS` w środowisku procesu, np. `$env:PORT="3001"` w PowerShell, lub w panelu hostingu.
 
 ## Deploy (Netlify + Render)
 
@@ -244,12 +255,13 @@ Dodatkowo można osobno włączyć dźwięk i wibracje w sekcji „Dźwięk i wi
 Obie opcje są domyślnie wyłączone przy każdym otwarciu/odświeżeniu strony.
 Włączenie dźwięku odblokowuje Web Audio kliknięciem i odtwarza krótki sygnał próbny.
 Ruchy innych graczy mają krótki sygnał, a BINGO osobną melodię; własne zaznaczenia nie uruchamiają sygnału.
+Ostrzeżenia o graczu bez połączenia (po 30 s i 60 s karencji) używają tej samej melodii i wibracji co BINGO.
 Przycisk „Przetestuj sygnał” pozwala sprawdzić włączone opcje.
 Wibracje wymagają obsługi `navigator.vibrate` — Safari na iPhonie ich nie obsługuje.
 Nie są to powiadomienia systemowe/push: sygnały działają wyłącznie w widocznej stronie.
 Po zawieszeniu dźwięku przez system może być potrzebne jego ponowne włączenie przyciskiem; aplikacja pokaże błąd.
 Po przejściu do tła lub zablokowaniu telefonu przeglądarka może zawiesić połączenie.
-Po jego utracie trzeba dołączyć ponownie — obecna wersja nie przywraca poprzedniej planszy.
+Powrót w ciągu 90 s (`RESUME_GRACE_MS`) przywraca grę z tą samą planszą i zaznaczeniami; po tym czasie lub po restarcie backendu trzeba dołączyć ponownie.
 
 ## Uruchomienie lokalne
 

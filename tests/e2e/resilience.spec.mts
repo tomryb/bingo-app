@@ -1,10 +1,11 @@
 import { expect, test } from "@playwright/test";
 import { UI } from "../../src/data/uiTexts.ts";
+import { openLobby } from "./helpers.mts";
 
 test("a lost mark acknowledgement can be retried without toggling the tile", async ({
   page,
 }) => {
-  await page.goto("/");
+  await openLobby(page);
   await page.getByRole("button", { name: "3 × 3" }).click();
   await page.getByLabel(UI.nameLabel).fill("Alex");
   await page
@@ -90,7 +91,7 @@ test("a lost mark acknowledgement can be retried without toggling the tile", asy
 test("a local bingo waits for the server instead of claiming victory", async ({
   page,
 }) => {
-  await page.goto("/");
+  await openLobby(page);
   await page.getByRole("button", { name: "3 × 3" }).click();
   await page.getByLabel(UI.nameLabel).fill("Alex");
   await page
@@ -127,7 +128,7 @@ test("preferences survive reload but not reopening a closed tab", async ({
   page,
   context,
 }) => {
-  await page.goto("/");
+  await openLobby(page);
   await page.evaluate(() => {
     localStorage.setItem("bingo:userName", "Old name");
     localStorage.setItem("bingo:roomId", "old-room");
@@ -147,7 +148,7 @@ test("preferences survive reload but not reopening a closed tab", async ({
   );
   await page.close();
   const reopened = await context.newPage();
-  await reopened.goto("/");
+  await openLobby(reopened);
   await expect(reopened.getByLabel(UI.nameLabel)).toHaveValue("");
   await expect(reopened.getByLabel(UI.roomLabel, { exact: true })).toHaveValue(
     "",
@@ -162,7 +163,7 @@ test("blocked preference reads do not stop a player joining", async ({
       throw new DOMException("Storage blocked", "SecurityError");
     };
   });
-  await page.goto("/");
+  await openLobby(page);
   await expect(page.getByText(UI.storageUnavailable)).toBeVisible();
   await page.getByLabel(UI.nameLabel).fill("Alex");
   await page
@@ -180,7 +181,7 @@ test("blocked preference writes preserve usable inputs and report the failure", 
       throw new DOMException("Storage full", "QuotaExceededError");
     };
   });
-  await page.goto("/");
+  await openLobby(page);
   await expect(page.getByText(UI.storageUnavailable)).toBeVisible();
   await page.getByLabel(UI.nameLabel).fill("Alex");
   await expect(page.getByLabel(UI.nameLabel)).toHaveValue("Alex");
@@ -198,7 +199,7 @@ test("clipboard failures are reported without leaving the game", async ({
       },
     });
   });
-  await page.goto("/");
+  await openLobby(page);
   await page.getByLabel(UI.nameLabel).fill("Alex");
   await page
     .getByLabel(UI.roomLabel, { exact: true })
@@ -221,7 +222,7 @@ test("occupied names are rejected and a renamed player can join", async ({
     const second = await secondContext.newPage();
     const roomId = `names-${crypto.randomUUID()}`;
     for (const player of [page, second]) {
-      await player.goto("/");
+      await openLobby(player);
       await player.getByLabel(UI.nameLabel).fill("Alex");
       await player.getByLabel(UI.roomLabel, { exact: true }).fill(roomId);
       await player.locator("form button[type=submit]").click();
@@ -252,7 +253,7 @@ test("occupied names are rejected and a renamed player can join", async ({
 test("a version mismatch unlocks the form and displays an error", async ({
   page,
 }) => {
-  await page.goto("/");
+  await openLobby(page);
   await page.getByLabel(UI.nameLabel).fill("Alex");
   await page
     .getByLabel(UI.roomLabel, { exact: true })
@@ -281,7 +282,7 @@ test("a version mismatch unlocks the form and displays an error", async ({
 test("a missing join response times out; a late response cannot replace a retry", async ({
   page,
 }) => {
-  await page.goto("/");
+  await openLobby(page);
   await page.getByRole("button", { name: "3 × 3" }).click();
   await page.getByLabel(UI.nameLabel).fill("Alex");
   await page
@@ -333,7 +334,7 @@ test("a missing join response times out; a late response cannot replace a retry"
 });
 
 test("losing the connection returns to a usable lobby", async ({ page }) => {
-  await page.goto("/");
+  await openLobby(page);
   await page.getByLabel(UI.nameLabel).fill("Alex");
   await page
     .getByLabel(UI.roomLabel, { exact: true })

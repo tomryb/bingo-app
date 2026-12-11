@@ -1,19 +1,29 @@
-import texts from "../data/texts";
-import { TEXTS_VERSION } from "../textsVersion";
+import {
+  availableSizes,
+  isOccasionId,
+  isTextSource,
+  poolVersion,
+  resolvePool,
+} from "../shared/textPools";
 import type { BoardAssignment } from "../types/bingo";
-import { getAvailableBoardSizes } from "./boardSize";
-
-export const AVAILABLE_SIZES = getAvailableBoardSizes(new Set(texts).size);
 
 export function isValidBoardAssignment(board: BoardAssignment): boolean {
+  if (!isOccasionId(board.occasion) || !isTextSource(board.source))
+    return false;
+  const settings = { occasion: board.occasion, source: board.source };
+  const pool = new Set(resolvePool(settings));
   return (
-    board.textsVersion === TEXTS_VERSION &&
-    AVAILABLE_SIZES.includes(board.size) &&
+    board.textsVersion === poolVersion(settings) &&
+    availableSizes(settings).includes(board.size) &&
     typeof board.roundId === "string" &&
     board.roundId.length > 0 &&
     Array.isArray(board.boardTexts) &&
     board.boardTexts.length === board.size * board.size &&
-    board.boardTexts.every((text) => texts.includes(text)) &&
-    new Set(board.boardTexts).size === board.boardTexts.length
+    board.boardTexts.every((text) => pool.has(text)) &&
+    new Set(board.boardTexts).size === board.boardTexts.length &&
+    (board.selected === undefined ||
+      (Array.isArray(board.selected) &&
+        board.selected.length === board.size * board.size &&
+        board.selected.every((value) => typeof value === "boolean")))
   );
 }

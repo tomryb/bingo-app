@@ -1,7 +1,9 @@
 import {
   MAX_PLAYER_NAME_LENGTH,
   MAX_ROOM_NAME_LENGTH,
+  MAX_SESSION_TOKEN_LENGTH,
 } from "../src/shared/limits";
+import { isOccasionId, isTextSource } from "../src/shared/textPools";
 import type { BoardSize } from "../src/types/bingo";
 
 type Validation =
@@ -40,6 +42,7 @@ export function validateSocketRequest(
   if (
     event !== "watch-room" &&
     event !== "join-room" &&
+    event !== "resume-session" &&
     event !== "leave-room" &&
     event !== "mark" &&
     event !== "set-mark" &&
@@ -51,20 +54,39 @@ export function validateSocketRequest(
   if (!isRecord(request)) return invalid;
   const roomId = normalizedString(request.roomId, MAX_ROOM_NAME_LENGTH);
   if (!roomId) return invalid;
-  const needsReply = event === "watch-room" || event === "set-mark";
+  const needsReply =
+    event === "watch-room" ||
+    event === "set-mark" ||
+    event === "resume-session";
   if (needsReply && typeof reply !== "function") {
     return { valid: false, reason: "missing-ack" };
   }
   if (args.length !== (needsReply ? 2 : 1)) return invalid;
-  if (event === "watch-room" || event === "leave-room") {
+  if (event === "watch-room") {
     return { valid: true, payload: { roomId } };
+  }
+  if (event === "leave-room") {
+    // The optional token lets a player who left while offline free the seat.
+    if (request.token === undefined)
+      return { valid: true, payload: { roomId } };
+    const token = normalizedString(request.token, MAX_SESSION_TOKEN_LENGTH);
+    return token ? { valid: true, payload: { roomId, token } } : invalid;
+  }
+  if (event === "resume-session") {
+    const token = normalizedString(request.token, MAX_SESSION_TOKEN_LENGTH);
+    return token ? { valid: true, payload: { roomId, token } } : invalid;
   }
   if (event === "join-room") {
     const user = normalizedString(request.user, MAX_PLAYER_NAME_LENGTH);
-    const { size, textsVersion, joinRequestId } = request;
+    const { size, occasion, source, textsVersion, joinRequestId } = request;
+    // Missing settings come from older clients and get a dedicated rejection;
+    // present but unknown values are malformed.
     if (
       !user ||
       (size !== 3 && size !== 4 && size !== 5) ||
+      (occasion !== undefined && !isOccasionId(occasion)) ||
+      (source !== undefined && !isTextSource(source)) ||
+      (occasion === undefined) !== (source === undefined) ||
       (textsVersion !== undefined && typeof textsVersion !== "string") ||
       (joinRequestId !== undefined && typeof joinRequestId !== "string")
     ) {
@@ -72,7 +94,15 @@ export function validateSocketRequest(
     }
     return {
       valid: true,
-      payload: { roomId, user, size, textsVersion, joinRequestId },
+      payload: {
+        roomId,
+        user,
+        size,
+        occasion,
+        source,
+        textsVersion,
+        joinRequestId,
+      },
     };
   }
   const roundId = normalizedString(request.roundId, 80);
@@ -105,6 +135,7 @@ export function rejectedEventLabel(event: string) {
     case "watch-room":
     case "unwatch-room":
     case "join-room":
+    case "resume-session":
     case "leave-room":
     case "mark":
     case "set-mark":
