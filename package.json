@@ -22,6 +22,8 @@
     "test:frontend": "node --import tsx --test tests/unit/*.test.mts",
     "test:backend": "npm test --prefix server",
     "test:e2e": "playwright test",
+    "test:visual": "playwright test -c playwright.visual.config.mts",
+    "test:visual:update": "playwright test -c playwright.visual.config.mts --update-snapshots",
     "test:e2e:install": "playwright install chromium firefox webkit",
     "test:all": "npm test && npm run test:e2e",
     "deps:check": "npm run deps:check:frontend && npm run deps:check:backend",

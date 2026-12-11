@@ -1,14 +1,19 @@
 import type { ReactNode } from "react";
 import { Toaster } from "react-hot-toast";
-import { ICONS } from "../data/icons";
 import { UI } from "../data/uiTexts";
+import type { OccasionContent } from "../types/occasion";
 
 interface AppLayoutProps {
   connected: boolean;
+  content: OccasionContent;
   children: ReactNode;
 }
 
-export default function AppLayout({ connected, children }: AppLayoutProps) {
+export default function AppLayout({
+  connected,
+  content,
+  children,
+}: AppLayoutProps) {
   return (
     <div className="app-shell">
       <Toaster
@@ -16,9 +21,9 @@ export default function AppLayout({ connected, children }: AppLayoutProps) {
         toastOptions={{
           duration: 3500,
           style: {
-            background: "var(--cream)",
+            background: "var(--surface)",
             color: "var(--ink)",
-            border: "1px solid var(--gold)",
+            border: "1px solid var(--accent)",
             borderRadius: "12px",
           },
         }}
@@ -27,11 +32,11 @@ export default function AppLayout({ connected, children }: AppLayoutProps) {
         <header className="topbar">
           <div className="brand">
             <span className="brand-icon" aria-hidden="true">
-              {ICONS.tree}
+              {content.icons.brand}
             </span>
             <div>
-              <strong>{UI.title}</strong>
-              <small>{UI.tagline}</small>
+              <strong>{content.title}</strong>
+              <small>{content.tagline}</small>
             </div>
           </div>
           <div
@@ -39,11 +44,11 @@ export default function AppLayout({ connected, children }: AppLayoutProps) {
             role="status"
           >
             <span className="status-dot" />
-            {connected ? UI.connected : UI.connecting}
+            {connected ? content.connected : UI.connecting}
           </div>
         </header>
         {children}
-        <footer className="page-footer">{UI.footer}</footer>
+        <footer className="page-footer">{content.footer}</footer>
       </div>
     </div>
   );

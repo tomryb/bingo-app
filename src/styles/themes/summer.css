@@ -1,0 +1,111 @@
+/* Wakacje: turquoise, sandy cream, coral and a sunny accent. */
+:root[data-occasion="summer"] {
+  --page-bg: #06323f;
+  --bg-start: #0b4a59;
+  --bg-mid: #06323f;
+  --bg-end: #052a35;
+  --glow-a: #ffd35c40;
+  --glow-b: #1fb8c455;
+
+  --page-text: #fff8ea;
+  --muted: #a9d3d6;
+  --accent: #ffd35c;
+  --focus: #ffd35c;
+  --heading-soft: #ffe7a8;
+  --footer-ink: #93c1c6;
+  --secondary-ink: #fff8ea;
+  --win-banner-ink: #ffe38f;
+  --panel-background: #ffffff0b;
+  --panel-border: #ffd35c33;
+
+  --surface: #fff6e4;
+  --ink: #0f3a44;
+  --ink-muted: #4a666b;
+  --option-ink: #1f4e57;
+  --field-bg: #fffcf4;
+  --field-border: #e0d1ac;
+  --field-focus: #0e7c86;
+  --card-focus: #0e7c86;
+  --kicker: #b83f2a;
+  --error: #b02e35;
+  --stripe-a: #ff7a59;
+  --stripe-b: #fff6e4;
+
+  --primary: #c63f2a;
+  --primary-hover: #ad3422;
+  --primary-border: #9a2d1c;
+  --primary-shadow: #882717;
+  --primary-text: #fff6e4;
+
+  --pressed-bg: #d6efec;
+  --pressed-border: #0e7c86;
+  --pressed-ink: #0a4a52;
+
+  --tile-bg-start: #fffaf0;
+  --tile-bg-end: #f6e8c8;
+  --tile-border: #ead9b0;
+  --tile-shadow: #cdb98c;
+  --tile-ink: #0f3f4a;
+
+  --selected-bg-start: #0b7580;
+  --selected-bg-end: #095d68;
+  --selected-border: #5fd0d4;
+  --selected-shadow: #064a52;
+  --selected-ink: #ffffff;
+
+  --win-bg-start: #ffe27a;
+  --win-bg-end: #ffb938;
+  --win-border: #ffe27a;
+  --win-shadow: #c98410;
+  --win-ink: #4a2e00;
+
+  --status-ok: #7ee8c0;
+  --status-wait: #ffb36b;
+}
+
+/* Waves rolling in from the bottom edge. */
+:root[data-occasion="summer"] .app-shell::before {
+  background-color: color-mix(in srgb, var(--page-text) 14%, transparent);
+  mask-image:
+    url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='64' viewBox='0 0 160 64'><g fill='none' stroke='black' stroke-width='2' stroke-linecap='round'><path d='M0 14Q20 2 40 14T80 14T120 14T160 14'/><path d='M0 46Q20 34 40 46T80 46T120 46T160 46'/></g><g fill='black'><circle cx='30' cy='30' r='2'/><circle cx='112' cy='60' r='2'/><circle cx='132' cy='28' r='1.5'/></g></svg>"),
+    linear-gradient(transparent 40%, #000);
+  mask-size:
+    160px 64px,
+    100% 100%;
+  mask-repeat: repeat, no-repeat;
+  mask-composite: intersect;
+}
+:root[data-occasion="summer"] .brand-icon {
+  border-radius: 50%;
+  box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+:root[data-occasion="summer"] .hero h1 em {
+  text-decoration: underline wavy;
+  text-decoration-thickness: 0.125rem;
+  text-underline-offset: 0.16em;
+}
+:root[data-occasion="summer"] .festive-scene {
+  padding-bottom: 0.375rem;
+  background: radial-gradient(
+    ellipse at 50% 100%,
+    color-mix(in srgb, var(--accent) 30%, transparent),
+    transparent 62%
+  );
+}
+:root[data-occasion="summer"] .join-card::before {
+  height: 0.5rem;
+  border-radius: 0;
+  background: var(--stripe-a);
+  mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='8' viewBox='0 0 24 8'><path d='M0 4Q6 0 12 4T24 4' fill='none' stroke='black' stroke-width='2.5'/></svg>");
+  mask-size: 24px 8px;
+  mask-repeat: repeat-x;
+}
+:root[data-occasion="summer"] .summary-trophy {
+  filter: drop-shadow(
+    0 0 22px color-mix(in srgb, var(--accent) 60%, transparent)
+  );
+}
+:root[data-occasion="summer"] .sample-list li {
+  border-radius: 999px;
+  padding-inline: 0.875rem;
+}

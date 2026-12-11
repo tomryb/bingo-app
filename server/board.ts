@@ -2,7 +2,7 @@ import { randomInt } from "node:crypto";
 import type { BoardSize } from "../src/types/bingo.js";
 
 export function createBoard(
-  texts: string[],
+  texts: readonly string[],
   size: BoardSize,
   occupied: string[][],
 ): string[] {
