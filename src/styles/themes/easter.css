@@ -1,0 +1,112 @@
+/* Wielkanoc: sage, cream, pastel yellow and lavender. */
+:root[data-occasion="easter"] {
+  --page-bg: #1f3a33;
+  --bg-start: #2b4d43;
+  --bg-mid: #1f3a33;
+  --bg-end: #1a3029;
+  --glow-a: #b9a6e855;
+  --glow-b: #f1dd8c30;
+
+  --page-text: #fbf8ec;
+  --muted: #c5d8cc;
+  --accent: #f1dd8c;
+  --focus: #f1dd8c;
+  --heading-soft: #e3dcf7;
+  --footer-ink: #b4cbbd;
+  --secondary-ink: #fbf8ec;
+  --win-banner-ink: #fff0a8;
+  --panel-background: #ffffff0b;
+  --panel-border: #f1dd8c33;
+
+  --surface: #fffdf4;
+  --ink: #26382f;
+  --ink-muted: #56685d;
+  --option-ink: #3d5247;
+  --field-bg: #ffffff;
+  --field-border: #cbd8c6;
+  --field-focus: #6d54a8;
+  --card-focus: #6d54a8;
+  --kicker: #6d54a8;
+  --error: #a3303f;
+  --stripe-a: #b9a6e8;
+  --stripe-b: #fff0a8;
+
+  --primary: #6d54a8;
+  --primary-hover: #5b4592;
+  --primary-border: #4f3a82;
+  --primary-shadow: #43306e;
+  --primary-text: #fffdf4;
+
+  --pressed-bg: #e9e2f6;
+  --pressed-border: #6d54a8;
+  --pressed-ink: #3d2c70;
+
+  --tile-bg-start: #fffdf4;
+  --tile-bg-end: #ecf0da;
+  --tile-border: #d6dfc4;
+  --tile-shadow: #b7c2a2;
+  --tile-ink: #2a4036;
+
+  --selected-bg-start: #7a5fb8;
+  --selected-bg-end: #5e4799;
+  --selected-border: #c4b5ee;
+  --selected-shadow: #43306e;
+  --selected-ink: #ffffff;
+
+  --win-bg-start: #fff0a8;
+  --win-bg-end: #f3d35c;
+  --win-border: #fff0a8;
+  --win-shadow: #c4a12c;
+  --win-ink: #4a3d0a;
+
+  --status-ok: #9be0b0;
+  --status-wait: #f1c27a;
+}
+
+/* Eggs, catkins and twigs, fading in from the top. */
+:root[data-occasion="easter"] .app-shell::before {
+  background-color: color-mix(in srgb, var(--accent) 17%, transparent);
+  mask-image:
+    url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220' viewBox='0 0 220 220'><g fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M40 52C40 34 49 22 58 22s18 12 18 30-8 26-18 26-18-8-18-26z'/><path d='M42 54l8-6 8 6 8-6 8 6'/><path d='M120 170C142 152 164 146 204 132'/><path d='M150 150c4-10 10-14 16-16'/><path d='M22 168c0-12 6-20 12-20s12 8 12 20-5 17-12 17-12-5-12-17z'/><path d='M23 170h22'/></g><g fill='black'><ellipse cx='156' cy='146' rx='10' ry='4.5' transform='rotate(-35 156 146)'/><ellipse cx='182' cy='136' rx='10' ry='4.5' transform='rotate(-28 182 136)'/><circle cx='134' cy='162' r='4'/><circle cx='142' cy='158' r='3.5'/><circle cx='198' cy='134' r='3.5'/><circle cx='176' cy='36' r='3'/><circle cx='196' cy='62' r='2'/><circle cx='100' cy='104' r='2.5'/><circle cx='14' cy='100' r='2'/></g></svg>"),
+    linear-gradient(#000, transparent 85%);
+  mask-size:
+    220px 220px,
+    100% 100%;
+  mask-repeat: repeat, no-repeat;
+  mask-composite: intersect;
+}
+:root[data-occasion="easter"] .brand-icon {
+  border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%;
+}
+:root[data-occasion="easter"] .hero h1 em {
+  text-decoration: underline dotted;
+  text-decoration-thickness: 0.1875rem;
+  text-underline-offset: 0.18em;
+}
+:root[data-occasion="easter"] .festive-scene {
+  padding-bottom: 0.375rem;
+  background: radial-gradient(
+    ellipse at 50% 100%,
+    color-mix(in srgb, var(--accent) 28%, transparent),
+    transparent 62%
+  );
+}
+:root[data-occasion="easter"] .join-card {
+  border-radius: 1.75rem;
+}
+:root[data-occasion="easter"] .join-card::before {
+  height: 0.5rem;
+  border-radius: 0.25rem;
+  background:
+    radial-gradient(circle, var(--stripe-a) 0 2.75px, transparent 3.25px) 0 50%
+    / 14px 100% repeat-x,
+    var(--stripe-b);
+}
+:root[data-occasion="easter"] .summary-trophy {
+  filter: drop-shadow(
+    0 0 20px color-mix(in srgb, var(--accent) 55%, transparent)
+  );
+}
+:root[data-occasion="easter"] .sample-list li {
+  border-radius: 1rem 1rem 1rem 0.25rem;
+}

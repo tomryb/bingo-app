@@ -1,43 +1,83 @@
 import { randomUUID } from "node:crypto";
 import type { Server } from "socket.io";
-import texts from "../src/data/texts";
-import { computeTextsVersion } from "../src/shared/textsVersion";
-import type { RoomInfo, RoundSummary } from "../src/types/bingo";
+import { isReservedRoomName } from "../src/shared/roomNames";
+import {
+  poolVersion,
+  sameSettings,
+  uniquePoolSize,
+} from "../src/shared/textPools";
+import type { RoomInfo } from "../src/types/bingo";
+import type { RoomSettingsInfo } from "../src/types/occasion";
 import type {
   ClientToServerEvents,
   MarkResult,
+  ResumeRequest,
+  ResumeResult,
   ServerToClientEvents,
   SetMarkRequest,
 } from "../src/types/socket";
 import { checkBingo } from "../src/utils/checkBingo";
 import { createBoard } from "./board";
 import {
+  createPresence,
+  DEFAULT_RESUME_GRACE_MS,
+  isRecoverableDisconnect,
+} from "./presence";
+import {
+  createRoomState,
+  createSessionToken,
+  type RoomState,
+  rekeyPlayer,
+} from "./roomState";
+import {
   joinRequestCorrelation,
   rejectedEventLabel,
   validateSocketRequest,
 } from "./socketValidation";
 
-const SERVER_TEXTS_VERSION = computeTextsVersion(texts);
-
 function normalizePlayerName(name: string) {
   return name.normalize("NFKC").toLocaleLowerCase("pl-PL");
 }
 
-interface RoomState {
-  size: 3 | 4 | 5;
-  marked: Record<string, boolean[]>;
-  usernames: Record<string, string>;
-  boards: Record<string, string[]>;
-  roundId: string;
-  summary: RoundSummary | null;
-  ready: Set<string>;
+interface GameSocketOptions {
+  /** How long a player who lost the connection may resume (0 disables). */
+  resumeGraceMs?: number;
+}
+
+function roomSettingsInfo(room: RoomState): RoomSettingsInfo {
+  return { ...room.settings, textsVersion: room.textsVersion };
 }
 
 export function registerGameSockets(
   io: Server<ClientToServerEvents, ServerToClientEvents>,
+  { resumeGraceMs = DEFAULT_RESUME_GRACE_MS }: GameSocketOptions = {},
 ) {
   const rooms = new Map<string, RoomState>();
   const roomWatchers = new Map<string, string>();
+  const presence = createPresence({
+    io,
+    graceMs: resumeGraceMs,
+    expire: (roomId, socketId) => removeRoomPlayer(socketId, roomId),
+  });
+
+  function boardAssignment(
+    socketId: string,
+    roomId: string,
+    room: RoomState,
+    joinRequestId?: string,
+  ) {
+    return {
+      roomId,
+      size: room.size,
+      occasion: room.settings.occasion,
+      source: room.settings.source,
+      textsVersion: room.textsVersion,
+      boardTexts: room.boards[socketId],
+      roundId: room.roundId,
+      sessionToken: room.tokens[socketId],
+      ...(joinRequestId === undefined ? {} : { joinRequestId }),
+    };
+  }
 
   function sendBoard(
     socketId: string,
@@ -45,14 +85,10 @@ export function registerGameSockets(
     room: RoomState,
     joinRequestId?: string,
   ) {
-    io.to(socketId).emit("join-accepted", {
-      roomId,
-      size: room.size,
-      textsVersion: SERVER_TEXTS_VERSION,
-      boardTexts: room.boards[socketId],
-      roundId: room.roundId,
-      ...(joinRequestId === undefined ? {} : { joinRequestId }),
-    });
+    io.to(socketId).emit(
+      "join-accepted",
+      boardAssignment(socketId, roomId, room, joinRequestId),
+    );
   }
 
   function updateReadiness(roomId: string, room: RoomState) {
@@ -65,7 +101,7 @@ export function registerGameSockets(
       room.ready.clear();
       for (const id of members) {
         room.marked[id] = Array<boolean>(room.size * room.size).fill(false);
-        room.boards[id] = createBoard(texts, room.size, [
+        room.boards[id] = createBoard(room.pool, room.size, [
           ...previousBoards,
           ...Object.values(room.boards),
         ]);
@@ -82,7 +118,12 @@ export function registerGameSockets(
   }
 
   function getRoomInfo(roomId: string): RoomInfo {
-    return { roomId, size: rooms.get(roomId)?.size ?? null };
+    const room = rooms.get(roomId);
+    return {
+      roomId,
+      size: room?.size ?? null,
+      settings: room ? roomSettingsInfo(room) : null,
+    };
   }
 
   function broadcastRoomState(roomId: string) {
@@ -99,8 +140,11 @@ export function registerGameSockets(
       players: Object.entries(room.usernames).map(([id, user]) => ({
         id,
         user,
+        offline: room.offline.has(id),
       })),
-      textsVersion: SERVER_TEXTS_VERSION,
+      textsVersion: room.textsVersion,
+      occasion: room.settings.occasion,
+      source: room.settings.source,
     });
   }
 
@@ -108,9 +152,11 @@ export function registerGameSockets(
     const room = rooms.get(roomId);
     if (!room || !(socketId in room.marked)) return;
     const user = room.usernames[socketId];
+    presence.cancel(room, socketId);
     delete room.marked[socketId];
     delete room.usernames[socketId];
     delete room.boards[socketId];
+    delete room.tokens[socketId];
     room.ready.delete(socketId);
     io.to(roomId).emit("user-left", { id: socketId, user, roomId });
     if (Object.keys(room.marked).length === 0) {
@@ -127,11 +173,13 @@ export function registerGameSockets(
       reason: string,
       joinRequestId?: string,
       serverTextsVersion?: string,
+      roomSettings?: RoomSettingsInfo,
     ) {
       socket.emit("join-rejected", {
         reason,
         ...(joinRequestId === undefined ? {} : { joinRequestId }),
         ...(serverTextsVersion === undefined ? {} : { serverTextsVersion }),
+        ...(roomSettings === undefined ? {} : { roomSettings }),
       });
     }
 
@@ -172,40 +220,59 @@ export function registerGameSockets(
         roomId,
         size,
         user,
+        occasion,
+        source,
         textsVersion,
         joinRequestId,
       }: {
         roomId: string;
         size: 3 | 4 | 5;
         user?: string;
+        occasion?: RoomSettingsInfo["occasion"];
+        source?: RoomSettingsInfo["source"];
         textsVersion?: string;
         joinRequestId?: string;
       }) => {
-        if (!textsVersion || textsVersion !== SERVER_TEXTS_VERSION) {
-          io.to(socket.id).emit("texts-version-mismatch", {
-            client: textsVersion ?? "missing",
-            server: SERVER_TEXTS_VERSION,
-          });
+        // Older clients do not send settings; never pick a theme for them.
+        if (occasion === undefined || source === undefined) {
+          rejectJoin("client-outdated", joinRequestId);
+          return;
+        }
+        if (isReservedRoomName(roomId)) {
+          rejectJoin("room-name-reserved", joinRequestId);
+          return;
+        }
+        const requested = { occasion, source };
+        const existing = rooms.get(roomId);
+        if (existing && !sameSettings(existing.settings, requested)) {
           rejectJoin(
-            "texts-version-mismatch",
+            "room-settings-changed",
             joinRequestId,
-            SERVER_TEXTS_VERSION,
+            existing.textsVersion,
+            roomSettingsInfo(existing),
           );
           return;
         }
+        const expectedVersion =
+          existing?.textsVersion ?? poolVersion(requested);
+        if (!textsVersion || textsVersion !== expectedVersion) {
+          io.to(socket.id).emit("texts-version-mismatch", {
+            client: textsVersion ?? "missing",
+            server: expectedVersion,
+          });
+          rejectJoin("texts-version-mismatch", joinRequestId, expectedVersion);
+          return;
+        }
 
-        const requestedSize = size;
-        const roomSize = rooms.get(roomId)?.size ?? requestedSize;
-        if (new Set(texts).size < roomSize * roomSize) {
+        const roomSize = existing?.size ?? size;
+        if (uniquePoolSize(requested) < roomSize * roomSize) {
           rejectJoin("not-enough-texts", joinRequestId);
           return;
         }
 
         const userName = user ?? socket.id;
         const normalizedName = normalizePlayerName(userName);
-        const nameTaken = Object.entries(
-          rooms.get(roomId)?.usernames ?? {},
-        ).some(
+        const nameTaken = Object.entries(existing?.usernames ?? {}).some(
           ([id, name]) =>
             id !== socket.id && normalizePlayerName(name) === normalizedName,
         );
@@ -216,24 +283,17 @@ export function registerGameSockets(
 
         socket.join(roomId);
 
-        let room = rooms.get(roomId);
+        let room = existing;
         if (!room) {
-          room = {
-            size: requestedSize,
-            marked: {},
-            usernames: {},
-            boards: {},
-            roundId: randomUUID(),
-            summary: null,
-            ready: new Set(),
-          };
+          room = createRoomState(requested, size, randomUUID());
           rooms.set(roomId, room);
         }
 
         room.marked[socket.id] = Array(room.size * room.size).fill(false);
         room.usernames[socket.id] = userName;
+        room.tokens[socket.id] ??= createSessionToken();
         room.boards[socket.id] = createBoard(
-          texts,
+          room.pool,
           room.size,
           Object.values(room.boards),
         );
@@ -252,10 +312,74 @@ export function registerGameSockets(
       },
     );
 
-    socket.on("leave-room", ({ roomId }: { roomId: string }) => {
-      socket.leave(roomId);
-      removeRoomPlayer(socket.id, roomId);
-    });
+    socket.on(
+      "resume-session",
+      (
+        { roomId, token }: ResumeRequest,
+        reply: (result: ResumeResult) => void,
+      ) => {
+        const room = rooms.get(roomId);
+        const previousId =
+          room &&
+          Object.keys(room.tokens).find((id) => room.tokens[id] === token);
+        if (!room || previousId === undefined) {
+          reply({ ok: false, reason: "unknown-session" });
+          return;
+        }
+        if (previousId !== socket.id) {
+          // The previous connection may not have been detected as lost yet.
+          const previous = io.sockets.sockets.get(previousId);
+          presence.cancel(room, previousId);
+          rekeyPlayer(room, previousId, socket.id);
+          if (previous) {
+            previous.leave(roomId);
+            previous.emit("session-replaced", { roomId });
+          }
+        }
+        const user = room.usernames[socket.id];
+        socket.join(roomId);
+        reply({
+          ok: true,
+          board: {
+            ...boardAssignment(socket.id, roomId, room),
+            selected: [...room.marked[socket.id]],
+          },
+          summary: room.summary,
+          readiness: room.summary
+            ? {
+                roomId,
+                roundId: room.roundId,
+                ready: [...room.ready],
+                members: Object.keys(room.usernames),
+              }
+            : null,
+        });
+        if (previousId !== socket.id) {
+          socket.to(roomId).emit("player-resumed", {
+            roomId,
+            id: socket.id,
+            user,
+            previousId,
+          });
+        }
+        broadcastRoomState(roomId);
+        updateReadiness(roomId, room);
+      },
+    );
+
+    socket.on(
+      "leave-room",
+      ({ roomId, token }: { roomId: string; token?: string }) => {
+        socket.leave(roomId);
+        // A player who left while offline sends the token from a new connection.
+        const room = rooms.get(roomId);
+        const seat =
+          token && room
+            ? Object.keys(room.tokens).find((id) => room.tokens[id] === token)
+            : undefined;
+        removeRoomPlayer(seat ?? socket.id, roomId);
+      },
+    );
 
     function applyMark({
       roomId,
@@ -295,6 +419,8 @@ export function registerGameSockets(
           roomId,
           roundId: room.roundId,
           size: room.size,
+          occasion: room.settings.occasion,
+          source: room.settings.source,
           winner: {
             id: socket.id,
             user: room.usernames[socket.id],
@@ -350,10 +476,17 @@ export function registerGameSockets(
       },
     );
 
-    socket.on("disconnect", () => {
+    socket.on("disconnect", (reason) => {
       roomWatchers.delete(socket.id);
-      rooms.forEach((_room, key) => {
-        removeRoomPlayer(socket.id, key);
+      const recoverable = resumeGraceMs > 0 && isRecoverableDisconnect(reason);
+      rooms.forEach((room, key) => {
+        if (!(socket.id in room.marked)) return;
+        if (recoverable) {
+          presence.markOffline(key, room, socket.id);
+          broadcastRoomState(key);
+        } else {
+          removeRoomPlayer(socket.id, key);
+        }
       });
     });
   });

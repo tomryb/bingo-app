@@ -1,5 +1,5 @@
 import { BOARD_SIZES } from "../data/boardSizes.js";
-import type { BoardSize } from "../types/bingo";
+import type { BoardSize } from "../types/bingo.js";
 
 // A size is buildable only if there are enough texts to fill every cell.
 export function isBoardSizeAvailable(

@@ -1,9 +1,9 @@
-import { ICONS } from "../data/icons";
 import { UI } from "../data/uiTexts";
 import { playerMessage } from "../shared/playerMessage";
 import { summaryMessage } from "../shared/summaryMessage";
 import type { RoundSummary } from "../types/bingo";
 import type { RoundReadiness } from "../types/socket";
+import { getOccasion } from "../utils/occasion";
 import CopyRoomButton from "./CopyRoomButton";
 
 interface SummaryPageProps {
@@ -22,13 +22,14 @@ export default function SummaryPage({
   onLeave,
 }: SummaryPageProps) {
   const ready = readiness.ready.includes(selfId ?? "");
+  const { icons, summaryEyebrow } = getOccasion(summary.occasion);
   return (
     <main className="summary-page">
       <section className="summary-card" aria-labelledby="summary-title">
         <span className="summary-trophy" aria-hidden="true">
-          {ICONS.trophy}
+          {icons.trophy}
         </span>
-        <span className="eyebrow">{UI.summaryEyebrow}</span>
+        <span className="eyebrow">{summaryEyebrow}</span>
         <h1 id="summary-title" tabIndex={-1}>
           {UI.summaryTitle}
         </h1>
@@ -38,13 +39,13 @@ export default function SummaryPage({
         <p className="room-subtitle">
           {UI.roomPrefix} {summary.roomId} · {summary.size}×{summary.size}
         </p>
-        <CopyRoomButton roomId={summary.roomId} />
+        <CopyRoomButton roomId={summary.roomId} occasion={summary.occasion} />
         <p className="board-hint">{summaryMessage(summary)}</p>
         <ul className="summary-results">
           {summary.players.map((player) => (
             <li key={player.id}>
               <span>
-                {player.id === summary.winner.id ? ICONS.trophy : ICONS.tree}{" "}
+                {player.id === summary.winner.id ? icons.trophy : icons.player}{" "}
                 {player.user}
                 {player.id === selfId ? UI.selfSuffix : ""}
               </span>

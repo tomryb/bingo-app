@@ -1,0 +1,127 @@
+/* Wesele: ivory, bottle green, muted pink and champagne gold. */
+:root[data-occasion="wedding"] {
+  --page-bg: #1d3a2f;
+  --bg-start: #2a4d3e;
+  --bg-mid: #1d3a2f;
+  --bg-end: #172e25;
+  --glow-a: #d9a3a840;
+  --glow-b: #e3c78930;
+
+  --page-text: #fbf5ea;
+  --muted: #c2d3c6;
+  --accent: #e3c789;
+  --focus: #e3c789;
+  --heading-soft: #f0dbe0;
+  --footer-ink: #a9c1b1;
+  --secondary-ink: #fbf5ea;
+  --win-banner-ink: #f3dca5;
+  --panel-background: #ffffff0a;
+  --panel-border: #e3c78933;
+
+  --surface: #fdf8ee;
+  --ink: #23372d;
+  --ink-muted: #5c6b60;
+  --option-ink: #3a5144;
+  --field-bg: #fffdf8;
+  --field-border: #dacdb2;
+  --field-focus: #2f7a5b;
+  --card-focus: #2f7a5b;
+  --kicker: #94505c;
+  --error: #a3303f;
+  --stripe-a: #c9a45c;
+  --stripe-b: #fdf8ee;
+
+  --primary: #9c4a5c;
+  --primary-hover: #873e4f;
+  --primary-border: #763444;
+  --primary-shadow: #662c3a;
+  --primary-text: #fdf8ee;
+
+  --pressed-bg: #f4e4e4;
+  --pressed-border: #9c4a5c;
+  --pressed-ink: #6a2f3f;
+
+  --tile-bg-start: #fffdf6;
+  --tile-bg-end: #f1e9d9;
+  --tile-border: #e5d8bf;
+  --tile-shadow: #c9bb9d;
+  --tile-ink: #28433a;
+
+  --selected-bg-start: #2f7a5b;
+  --selected-bg-end: #23604a;
+  --selected-border: #8fcfb0;
+  --selected-shadow: #174433;
+  --selected-ink: #ffffff;
+
+  --win-bg-start: #f6e1ad;
+  --win-bg-end: #d9b566;
+  --win-border: #f6e1ad;
+  --win-shadow: #a98a3c;
+  --win-ink: #46350f;
+
+  --status-ok: #a4dcb6;
+  --status-wait: #e3c789;
+}
+
+/* Flower garland with rings, fading in from the top. */
+:root[data-occasion="wedding"] .app-shell::before {
+  background-color: color-mix(in srgb, var(--accent) 16%, transparent);
+  mask-image:
+    url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240' viewBox='0 0 240 240'><path d='M0 120C40 98 80 142 120 120S200 98 240 120' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round'/><g fill='black'><ellipse cx='28' cy='106' rx='9' ry='3.5' transform='rotate(-30 28 106)'/><ellipse cx='88' cy='134' rx='9' ry='3.5' transform='rotate(30 88 134)'/><ellipse cx='152' cy='106' rx='9' ry='3.5' transform='rotate(-30 152 106)'/><ellipse cx='212' cy='134' rx='9' ry='3.5' transform='rotate(30 212 134)'/><g transform='translate(60 124)'><circle cx='0' cy='-8' r='5'/><circle cx='7.6' cy='-2.5' r='5'/><circle cx='4.7' cy='6.5' r='5'/><circle cx='-4.7' cy='6.5' r='5'/><circle cx='-7.6' cy='-2.5' r='5'/></g><g transform='translate(180 116)'><circle cx='0' cy='-8' r='5'/><circle cx='7.6' cy='-2.5' r='5'/><circle cx='4.7' cy='6.5' r='5'/><circle cx='-4.7' cy='6.5' r='5'/><circle cx='-7.6' cy='-2.5' r='5'/></g></g><g fill='none' stroke='black' stroke-width='2'><circle cx='110' cy='36' r='10'/><circle cx='126' cy='36' r='10'/></g><g fill='black'><circle cx='118' cy='20' r='2.5'/><circle cx='30' cy='200' r='2'/><circle cx='200' cy='190' r='2'/></g></svg>"),
+    linear-gradient(#000, transparent 85%);
+  mask-size:
+    240px 240px,
+    100% 100%;
+  mask-repeat: repeat, no-repeat;
+  mask-composite: intersect;
+}
+:root[data-occasion="wedding"] .brand-icon {
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);
+}
+:root[data-occasion="wedding"] .hero h1 {
+  font-style: italic;
+  letter-spacing: -0.0625rem;
+}
+:root[data-occasion="wedding"] .hero h1 em {
+  font-style: normal;
+  letter-spacing: 0.0625rem;
+}
+:root[data-occasion="wedding"] .festive-scene {
+  padding-bottom: 0.375rem;
+  background: radial-gradient(
+    ellipse at 50% 100%,
+    color-mix(in srgb, var(--accent) 24%, transparent),
+    transparent 62%
+  );
+}
+:root[data-occasion="wedding"] .join-card {
+  border-radius: 1.25rem;
+  box-shadow:
+    0 0 0 5px color-mix(in srgb, var(--accent) 16%, transparent),
+    0 24px 70px color-mix(in srgb, black 25%, transparent);
+}
+:root[data-occasion="wedding"] .join-card::before {
+  top: -6px;
+  height: 0.75rem;
+  border-radius: 0;
+  background:
+    radial-gradient(
+      circle,
+      var(--stripe-a) 0 3px,
+      var(--surface) 3.5px 7px,
+      transparent 7.5px
+    )
+    50% 50% / 14px 100% no-repeat,
+    linear-gradient(var(--stripe-a), var(--stripe-a)) 0 40% / 100% 1px no-repeat,
+    linear-gradient(var(--stripe-a), var(--stripe-a)) 0 60% / 100% 1px no-repeat;
+}
+:root[data-occasion="wedding"] .summary-trophy {
+  filter: drop-shadow(
+    0 0 20px color-mix(in srgb, var(--accent) 50%, transparent)
+  );
+}
+:root[data-occasion="wedding"] .sample-list li {
+  border-radius: 0.375rem;
+  font-style: italic;
+}

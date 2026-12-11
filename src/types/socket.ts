@@ -3,8 +3,10 @@ import type {
   BoardSize,
   PlayerIdentity,
   RoomInfo,
+  RoomPlayer,
   RoundSummary,
 } from "./bingo.js";
+import type { OccasionId, RoomSettingsInfo, TextSource } from "./occasion.js";
 
 export interface RoundReadiness {
   roomId: string;
@@ -35,6 +37,23 @@ export interface MarkResult {
   selected: boolean[];
 }
 
+export interface ResumeRequest {
+  roomId: string;
+  token: string;
+}
+
+export type ResumeResult =
+  | {
+      ok: true;
+      board: BoardAssignment;
+      summary: RoundSummary | null;
+      readiness: RoundReadiness | null;
+    }
+  | { ok: false; reason: "unknown-session" };
+
+/** A player of a room, as named in presence events. */
+export type PlayerNotice = PlayerIdentity & { roomId: string };
+
 export interface ServerToClientEvents {
   "request-rejected": (error: {
     event: string;
@@ -47,17 +66,27 @@ export interface ServerToClientEvents {
     joinRequestId?: string;
     reason: string;
     serverTextsVersion?: string;
+    /** Authoritative settings when the room differs from the request. */
+    roomSettings?: RoomSettingsInfo;
   }) => void;
   "room-state": (state: {
     roomId: string;
     size: BoardSize;
-    players: PlayerIdentity[];
+    players: RoomPlayer[];
     textsVersion: string;
+    occasion: OccasionId;
+    source: TextSource;
   }) => void;
   "round-ended": (summary: RoundSummary) => void;
   "round-ready": (state: RoundReadiness) => void;
-  "user-joined": (player: PlayerIdentity & { roomId: string }) => void;
-  "user-left": (player: PlayerIdentity & { roomId: string }) => void;
+  "user-joined": (player: PlayerNotice) => void;
+  "user-left": (player: PlayerNotice) => void;
+  "player-offline": (notice: PlayerNotice & { graceSeconds: number }) => void;
+  "player-offline-warning": (
+    notice: PlayerNotice & { remainingSeconds: number },
+  ) => void;
+  "player-resumed": (notice: PlayerNotice & { previousId: string }) => void;
+  "session-replaced": (notice: { roomId: string }) => void;
   mark: (notification: MarkNotification) => void;
   "texts-version-mismatch": (versions: {
     client: string;
@@ -76,9 +105,15 @@ export interface ClientToServerEvents {
     roomId: string;
     size: BoardSize;
     user: string;
+    occasion: OccasionId;
+    source: TextSource;
     textsVersion: string;
   }) => void;
-  "leave-room": (request: { roomId: string }) => void;
+  "resume-session": (
+    request: ResumeRequest,
+    reply: (result: ResumeResult) => void,
+  ) => void;
+  "leave-room": (request: { roomId: string; token?: string }) => void;
   mark: (request: { roomId: string; index: number; roundId: string }) => void;
   "set-mark": (
     request: SetMarkRequest,

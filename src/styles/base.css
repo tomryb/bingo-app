@@ -1,21 +1,10 @@
 :root {
   font-family: "Segoe UI", system-ui, sans-serif;
-  color: #fff8e9;
-  background: #092d27;
+  color: var(--page-text);
+  background: var(--page-bg);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
-  --gold: #efcb83;
-  --muted: #b7ccc2;
-  --cream: #fff9ee;
-  --ink: #173c30;
-  --primary: #af3548;
-  --primary-hover: #982c3e;
-  --primary-border: #8e2436;
-  --primary-shadow: #7b2333;
-  --panel-background: #ffffff07;
-  --panel-border: #efcb8330;
-  --field-border: #d6ddce;
 }
 
 html {
@@ -64,7 +53,8 @@ body {
   min-width: 320px;
 }
 button,
-input {
+input,
+select {
   font: inherit;
   letter-spacing: inherit;
   color: inherit;
@@ -92,26 +82,30 @@ button {
 button {
   cursor: pointer;
 }
-button:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
-}
 button,
-input {
+input,
+select {
   -webkit-tap-highlight-color: transparent;
 }
 button {
   touch-action: manipulation;
 }
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
 button:focus-visible,
-input:focus-visible {
-  outline: 3px solid var(--gold);
+input:focus-visible,
+select:focus-visible {
+  outline: 3px solid var(--focus);
   outline-offset: 4px;
 }
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
+    /* biome-ignore lint/complexity/noImportantStyles: Reduced motion must override theme animations. */
+    animation: none !important;
     /* biome-ignore lint/complexity/noImportantStyles: Reduced motion must override component styles. */
     transition: none !important;
     /* biome-ignore lint/complexity/noImportantStyles: Reduced motion must override component styles. */
