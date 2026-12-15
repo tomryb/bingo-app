@@ -1,3 +1,5 @@
+import type { RoomSettings, RoomSettingsInfo } from "./occasion.js";
+
 export type BoardSize = 3 | 4 | 5;
 
 export interface PlayerIdentity {
@@ -5,7 +7,12 @@ export interface PlayerIdentity {
   user: string;
 }
 
-export interface RoundSummary {
+export interface RoomPlayer extends PlayerIdentity {
+  /** True while the player is within the reconnect grace period. */
+  offline: boolean;
+}
+
+export interface RoundSummary extends RoomSettings {
   roomId: string;
   roundId: string;
   size: BoardSize;
@@ -16,13 +23,19 @@ export interface RoundSummary {
 export interface RoomInfo {
   roomId: string;
   size: BoardSize | null;
+  /** Authoritative settings of an existing room; null for a new room. */
+  settings: RoomSettingsInfo | null;
 }
 
-export interface BoardAssignment {
+export interface BoardAssignment extends RoomSettings {
   joinRequestId?: string;
   roomId: string;
   size: BoardSize;
   boardTexts: string[];
   textsVersion: string;
   roundId: string;
+  /** Secret that lets this player resume after a connection loss. */
+  sessionToken?: string;
+  /** Present only when a session is resumed: the confirmed marks. */
+  selected?: boolean[];
 }

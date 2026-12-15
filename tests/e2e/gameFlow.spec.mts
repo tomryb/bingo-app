@@ -1,9 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { expect, type Page, test } from "@playwright/test";
+import { OCCASIONS } from "../../src/data/occasions/index.ts";
 import { UI } from "../../src/data/uiTexts.ts";
+import { openLobby } from "./helpers.mts";
+
+const PLAYERS_TITLE = OCCASIONS.christmas.playersTitle;
 
 async function enterLobby(page: Page, name: string, roomId: string) {
-  await page.goto("/");
+  await openLobby(page);
   await page.getByLabel(UI.nameLabel).fill(name);
   await page.getByLabel(UI.roomLabel, { exact: true }).fill(roomId);
 }
@@ -26,7 +30,8 @@ test("two players create and join a room, finish a round and replay together", a
   });
   const second = await secondContext.newPage();
   const roomId = `e2e-${randomUUID()} / święta #?`;
-  const roomPath = `/${encodeURIComponent(roomId)}`;
+  const roomPath = `/christmas/${encodeURIComponent(roomId)}`;
+  const legacyPath = `/${encodeURIComponent(roomId)}`;
   const errors: string[] = [];
   for (const page of [first, second]) {
     page.on("pageerror", (error) => errors.push(error.message));
@@ -62,7 +67,7 @@ test("two players create and join a room, finish a round and replay together", a
     );
     await expect(first.getByText(UI.roomCopied, { exact: true })).toBeVisible();
 
-    await second.goto("/");
+    await openLobby(second);
     await second.getByLabel(UI.nameLabel).fill("Kuba");
     await second.getByLabel(UI.roomLabel, { exact: true }).fill("inny pokój");
     await second.goto(roomPath);
@@ -79,7 +84,7 @@ test("two players create and join a room, finish a round and replay together", a
     await expect(tiles(second)).toHaveCount(9);
     for (const page of [first, second]) {
       await expect(
-        page.getByRole("heading", { name: `${UI.playersPrefix} (2)` }),
+        page.getByRole("heading", { name: `${PLAYERS_TITLE} (2)` }),
       ).toBeVisible();
     }
 
@@ -158,14 +163,19 @@ test("two players create and join a room, finish a round and replay together", a
     await second.getByRole("button", { name: UI.leave, exact: true }).click();
     await expect(second.getByLabel(UI.nameLabel)).toBeVisible();
     await expect(
-      first.getByRole("heading", { name: `${UI.playersPrefix} (1)` }),
+      first.getByRole("heading", { name: `${PLAYERS_TITLE} (1)` }),
     ).toBeVisible();
     await first.getByRole("button", { name: UI.leave, exact: true }).click();
     await expect(first.getByLabel(UI.nameLabel)).toBeVisible();
     await expect(first).toHaveURL(
       (url) => url.pathname === "/" && url.hash === "",
     );
-    for (const path of [roomPath, `${roomPath}/podsumowanie`]) {
+    for (const path of [
+      roomPath,
+      `${roomPath}/podsumowanie`,
+      legacyPath,
+      `${legacyPath}/podsumowanie`,
+    ]) {
       const response = await first.goto(path);
       expect(response?.status()).toBe(200);
       await expect(first.getByLabel(UI.nameLabel)).toBeVisible();

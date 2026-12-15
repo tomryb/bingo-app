@@ -7,6 +7,7 @@ import type {
   ServerToClientEvents,
 } from "../src/types/socket";
 import { registerGameSockets } from "./gameSocket";
+import { DEFAULT_RESUME_GRACE_MS } from "./presence";
 
 const app = express();
 app.use(cors());
@@ -15,7 +16,13 @@ const server = http.createServer(app);
 const io = new Server<ClientToServerEvents, ServerToClientEvents>(server, {
   cors: { origin: "*" },
 });
-registerGameSockets(io);
+const envGrace = Number.parseInt(process.env.RESUME_GRACE_MS ?? "", 10);
+registerGameSockets(io, {
+  resumeGraceMs:
+    Number.isFinite(envGrace) && envGrace >= 0
+      ? envGrace
+      : DEFAULT_RESUME_GRACE_MS,
+});
 
 const DEFAULT_PORT = 3001;
 const envPort = Number.parseInt(process.env.PORT ?? "", 10);

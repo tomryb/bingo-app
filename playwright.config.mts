@@ -31,7 +31,7 @@ export default defineConfig({
     {
       command: "node --import tsx index.ts",
       cwd: fileURLToPath(new URL("./server", import.meta.url)),
-      env: { PORT: String(BACKEND_PORT) },
+      env: { PORT: String(BACKEND_PORT), RESUME_GRACE_MS: "20000" },
       url: `${BACKEND_URL}/socket.io/?EIO=4&transport=polling`,
       reuseExistingServer: false,
       timeout: SERVER_START_TIMEOUT_MS,

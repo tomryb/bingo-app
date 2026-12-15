@@ -1,11 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { BOARD_SIZE_LABELS, BOARD_SIZES } from "../../src/data/boardSizes";
-import { TILE_ICONS } from "../../src/data/icons";
-import {
-  FESTIVE_MESSAGES,
-  SINGULAR_MESSAGES,
-} from "../../src/data/summaryMessages";
 import texts from "../../src/data/texts";
 import { playerMessage } from "../../src/shared/playerMessage";
 import { summaryMessage } from "../../src/shared/summaryMessage";
@@ -15,11 +10,7 @@ import { createBoard } from "../board";
 
 const testTexts = Array.from({ length: 30 }, (_, i) => `Test ${i}`);
 
-test("content data retains complete summary variants, tile icons and board labels", () => {
-  assert.equal(FESTIVE_MESSAGES.length, 10);
-  assert.equal(SINGULAR_MESSAGES.length, FESTIVE_MESSAGES.length);
-  assert.equal(TILE_ICONS.length, 10);
-  assert.ok(TILE_ICONS.every((icon) => icon.length > 0));
+test("board sizes keep complete labels", () => {
   assert.deepEqual(BOARD_SIZES, [3, 4, 5]);
   assert.ok(BOARD_SIZES.every((size) => BOARD_SIZE_LABELS[size].length > 0));
 });
@@ -28,6 +19,8 @@ test("festive summary names only the other players and stays stable per round", 
     roomId: "test",
     roundId: "round-1",
     size: 3,
+    occasion: "christmas",
+    source: "preset",
     winner: { id: "winner", user: "Ania Kowalska" },
     players: [
       { id: "winner", user: "Ania Kowalska", markedCount: 3 },

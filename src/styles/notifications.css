@@ -1,13 +1,13 @@
 .notification-controls {
   margin: 1.5rem 0;
   padding: 1.125rem;
-  border: 1px solid #efcb8340;
+  border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
   border-radius: 1rem;
 }
 .notification-controls h2 {
   margin: 0 0 0.75rem;
   font-size: 1rem;
-  color: var(--gold);
+  color: var(--accent);
 }
 .notification-controls p {
   margin: 0.75rem 0 0;
@@ -26,6 +26,6 @@
   max-width: 100%;
 }
 .notification-actions [aria-pressed="true"] {
-  border-color: var(--gold);
-  background: #efcb8320;
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12.5%, transparent);
 }

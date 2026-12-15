@@ -22,6 +22,8 @@
     "test:frontend": "node --import tsx --test tests/unit/*.test.mts",
     "test:backend": "npm test --prefix server",
     "test:e2e": "playwright test",
+    "test:visual": "playwright test -c playwright.visual.config.mts",
+    "test:visual:update": "playwright test -c playwright.visual.config.mts --update-snapshots",
     "test:e2e:install": "playwright install chromium firefox webkit",
     "test:all": "npm test && npm run test:e2e",
     "deps:check": "npm run deps:check:frontend && npm run deps:check:backend",
@@ -44,18 +46,21 @@
     "socket.io-client": "^4.8.4"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.4",
-    "@playwright/test": "^1.64.1",
-    "@types/node": "^26.6.6",
-    "@types/react": "^19.3.0",
+    "@biomejs/biome": "^2.6.10",
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.1.2",
-    "concurrently": "^10.0.6",
+    "@vitejs/plugin-react": "^6.3.1",
+    "concurrently": "^10.1.0",
     "husky": "^9.1.7",
-    "lint-staged": "^17.6.0",
+    "lint-staged": "^17.7.0",
     "npm-check-updates": "^23.1.1",
     "tsx": "^4.23.15",
     "typescript": "~7.0.2",
-    "vite": "^8.3.5"
+    "vite": "^8.4.2"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
   }
 }

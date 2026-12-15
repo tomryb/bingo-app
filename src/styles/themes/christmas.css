@@ -1,0 +1,74 @@
+/* Boże Narodzenie: deep green, burgundy, cream and gold. Default theme. */
+:root,
+:root[data-occasion="christmas"] {
+  --page-bg: #092d27;
+  --bg-start: #123f34;
+  --bg-mid: #092d27;
+  --bg-end: #09251f;
+  --glow-a: #33715a55;
+  --glow-b: #a62e3630;
+
+  --page-text: #fff8e9;
+  --muted: #b7ccc2;
+  --accent: #efcb83;
+  --focus: #efcb83;
+  --heading-soft: #f5dfb5;
+  --footer-ink: #a4bbad;
+  --secondary-ink: #fff0da;
+  --win-banner-ink: #ffe1a0;
+  --panel-background: #ffffff07;
+  --panel-border: #efcb8330;
+
+  --surface: #fff9ee;
+  --ink: #173c30;
+  --ink-muted: #63766a;
+  --option-ink: #355347;
+  --field-bg: #fffefa;
+  --field-border: #d6ddce;
+  --field-focus: #34745b;
+  --card-focus: #34745b;
+  --kicker: #a43040;
+  --error: #a12e40;
+  --stripe-a: #a43040;
+  --stripe-b: #fff4dc;
+
+  --primary: #af3548;
+  --primary-hover: #982c3e;
+  --primary-border: #8e2436;
+  --primary-shadow: #7b2333;
+  --primary-text: #fff9ee;
+
+  --pressed-bg: #e4eddf;
+  --pressed-border: #246044;
+  --pressed-ink: #174b33;
+
+  --tile-bg-start: #fffdf6;
+  --tile-bg-end: #eee6d4;
+  --tile-border: #e8dcc5;
+  --tile-shadow: #c7bca2;
+  --tile-ink: #294d3b;
+
+  --selected-bg-start: #a83548;
+  --selected-bg-end: #842a3b;
+  --selected-border: #c6757b;
+  --selected-shadow: #651e30;
+  --selected-ink: #fff9ea;
+
+  --win-bg-start: #ffe6a1;
+  --win-bg-end: #eac165;
+  --win-border: #ffe6a1;
+  --win-shadow: #ac8235;
+  --win-ink: #503a10;
+
+  --status-ok: #8ed3a0;
+  --status-wait: #e5ae71;
+}
+
+/* Snow-like dots fading towards the bottom. */
+:root:not([data-occasion]) .app-shell::before,
+:root[data-occasion="christmas"] .app-shell::before {
+  opacity: 0.18;
+  background-image: radial-gradient(var(--page-text) 1px, transparent 1px);
+  background-size: 37px 37px;
+  mask-image: linear-gradient(#000, transparent 80%);
+}
