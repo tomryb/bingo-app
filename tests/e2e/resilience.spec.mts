@@ -43,6 +43,10 @@ test("a lost mark acknowledgement can be retried without toggling the tile", asy
   await expect(tiles.nth(8)).toBeEnabled();
   await expect(tiles.nth(8)).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".board-count")).toHaveText("1 / 9");
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await tiles.nth(8).click();
+  await expect(page.locator(".board-count")).toHaveText("1 / 9");
+  page.once("dialog", (dialog) => dialog.accept());
   await tiles.nth(8).click();
   await expect(page.locator(".board-count")).toHaveText("0 / 9");
 
@@ -152,6 +156,60 @@ test("preferences survive reload but not reopening a closed tab", async ({
   await expect(reopened.getByLabel(UI.roomLabel, { exact: true })).toHaveValue(
     "",
   );
+});
+
+test("the screen wake lock follows game visibility and lifecycle", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    let releaseCount = 0;
+    let requestCount = 0;
+    let activeSentinel: EventTarget | null = null;
+    Object.defineProperty(Navigator.prototype, "wakeLock", {
+      configurable: true,
+      value: {
+        request: async () => {
+          const sentinel = new EventTarget() as EventTarget & {
+            release: () => Promise<void>;
+          };
+          sentinel.release = async () => {
+            releaseCount += 1;
+            document.documentElement.dataset.wakeReleases =
+              String(releaseCount);
+            sentinel.dispatchEvent(new Event("release"));
+          };
+          activeSentinel = sentinel;
+          requestCount += 1;
+          document.documentElement.dataset.wakeRequests = String(requestCount);
+          return sentinel;
+        },
+      },
+    });
+    Object.defineProperty(window, "__releaseScreenWakeLock", {
+      configurable: true,
+      value: () => activeSentinel?.dispatchEvent(new Event("release")),
+    });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "3 × 3" }).click();
+  await page.getByLabel(UI.nameLabel).fill("Alex");
+  await page
+    .getByLabel(UI.roomLabel, { exact: true })
+    .fill(`wake-${crypto.randomUUID()}`);
+  await page.locator("form button[type=submit]").click();
+  await expect(page.locator("html")).toHaveAttribute("data-wake-requests", "1");
+
+  await page.evaluate(() => {
+    const release = (
+      window as unknown as { __releaseScreenWakeLock: () => void }
+    ).__releaseScreenWakeLock;
+    release();
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(page.locator("html")).toHaveAttribute("data-wake-requests", "2");
+
+  await page.getByRole("button", { name: UI.leave, exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-wake-releases", "1");
 });
 
 test("blocked preference reads do not stop a player joining", async ({

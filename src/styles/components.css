@@ -41,7 +41,7 @@
 }
 .room-heading > div,
 .board-heading > div,
-.player-chip > span:last-child,
+.player-chip > .player-name,
 .summary-results li > span {
   min-width: 0;
 }

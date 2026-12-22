@@ -4,6 +4,7 @@ import type {
   PlayerIdentity,
   RoomInfo,
   RoundSummary,
+  TextSource,
 } from "./bingo.js";
 
 export interface RoundReadiness {
@@ -35,6 +36,15 @@ export interface MarkResult {
   selected: boolean[];
 }
 
+export type ResumeResult =
+  | {
+      ok: true;
+      board: BoardAssignment;
+      summary: RoundSummary | null;
+      readiness: RoundReadiness | null;
+    }
+  | { ok: false; reason: "unknown-session" };
+
 export interface ServerToClientEvents {
   "request-rejected": (error: {
     event: string;
@@ -53,12 +63,18 @@ export interface ServerToClientEvents {
     size: BoardSize;
     players: PlayerIdentity[];
     textsVersion: string;
+    source: TextSource;
   }) => void;
   "round-ended": (summary: RoundSummary) => void;
   "round-ready": (state: RoundReadiness) => void;
   "user-joined": (player: PlayerIdentity & { roomId: string }) => void;
   "user-left": (player: PlayerIdentity & { roomId: string }) => void;
   mark: (notification: MarkNotification) => void;
+  "player-offline": (player: PlayerIdentity & { roomId: string }) => void;
+  "player-resumed": (
+    player: PlayerIdentity & { roomId: string; previousId: string },
+  ) => void;
+  "session-replaced": (notice: { roomId: string }) => void;
   "texts-version-mismatch": (versions: {
     client: string;
     server: string;
@@ -77,8 +93,13 @@ export interface ClientToServerEvents {
     size: BoardSize;
     user: string;
     textsVersion: string;
+    source?: TextSource;
   }) => void;
-  "leave-room": (request: { roomId: string }) => void;
+  "leave-room": (request: { roomId: string; token?: string }) => void;
+  "resume-session": (
+    request: { roomId: string; token: string },
+    reply: (result: ResumeResult) => void,
+  ) => void;
   mark: (request: { roomId: string; index: number; roundId: string }) => void;
   "set-mark": (
     request: SetMarkRequest,

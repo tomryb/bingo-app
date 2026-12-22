@@ -4,13 +4,13 @@ Prosta multiplayerowa gra w **świąteczne (bożonarodzeniowe)** Bingo — gracz
 
 ## Zagraj
 
-Otwórz [Świąteczne Bingo](https://holiday-bingo-app.netlify.app/), wpisz nazwę gracza (imię lub pseudonim) i nazwę pokoju. Pozostali gracze otwierają tę samą aplikację i wpisują dokładnie tę samą nazwę pokoju oraz własne, różne nazwy graczy. Przycisk „Kopiuj nazwę pokoju” ułatwia przekazanie nazwy rodzinie.
+Otwórz [Świąteczne Bingo](https://holiday-bingo-app.netlify.app/), wpisz nazwę gracza (imię lub pseudonim) i nazwę pokoju. Pozostali gracze otwierają tę samą aplikację i wpisują tę samą nazwę pokoju bez względu na wielkość liter oraz własne, różne nazwy graczy. Przycisk „Kopiuj nazwę pokoju” ułatwia przekazanie nazwy rodzinie.
 
-Pokoje nie mają haseł ani kontroli dostępu — nazwa pokoju nie jest zabezpieczeniem. Odświeżenie strony lub utrata połączenia oznacza ponowne dołączenie i nową planszę. Restart backendu usuwa wszystkie pokoje.
+Pokoje nie mają haseł ani kontroli dostępu — nazwa pokoju nie jest zabezpieczeniem. Odświeżenie strony lub utrata połączenia przez maksymalnie godzinę przywraca tę samą sesję, planszę i zaznaczenia. Restart backendu usuwa wszystkie pokoje.
 
 ## Funkcje
 
-- Indywidualne plansze z hasłami autora (`src/data/texts.ts`): obecnie **3x3**, a **4x4** i **5x5** po uzupełnieniu puli przez autora.
+- Indywidualne plansze z osobnymi pulami haseł (`src/data/texts.ts`). Dostępne rozmiary zależą od liczby unikalnych haseł w wybranej puli.
 - Zaznaczanie pól oraz informowanie innych graczy o zaznaczeniach
 - Serwer potwierdza pełny stan własnej planszy po ruchu. Podczas oczekiwania kolejne kliknięcia są zablokowane; po timeout można ponowić potwierdzenie bez ponownego przełączania pola ani podwójnego powiadomienia innych.
 - Automatyczne wykrywanie zwycięstwa przez serwer, lokalne podświetlenie zwycięskiej linii i wspólne podsumowanie.
@@ -19,16 +19,17 @@ Pokoje nie mają haseł ani kontroli dostępu — nazwa pokoju nie jest zabezpie
 - Responsywny interfejs dostosowany do urządzeń mobilnych i desktopów, w świątecznej kolorystyce (czerwień/zieleń) i z emoji na kafelkach
 - Na telefonach pola formularza mają czcionkę 16 px (bez automatycznego zoomu formularza na iOS), przyciski co najmniej 44 px wysokości, a układ uwzględnia bezpieczne obszary ekranu.
 - Każdy gracz otrzymuje od serwera własny, losowy zestaw i układ haseł, bez powtórzeń na planszy i identycznych plansz w pokoju.
-- Używane są wyłącznie hasła wpisane w `src/data/texts.ts`. Przy obecnych 13 hasłach dostępna jest plansza 3x3; 4x4 wymaga co najmniej 16, a 5x5 co najmniej 25 haseł.
+- Używane są wyłącznie hasła z wybranej puli w `src/data/texts.ts`. Plansza 3x3 wymaga 9 haseł, 4x4 co najmniej 16, a 5x5 co najmniej 25.
+- Pokój blokuje jedną pulę haseł, więc różne zestawy nie są mieszane.
 - Pierwszy gracz ustala rozmiar pokoju. Po wpisaniu nazwy istniejącego pokoju formularz pokazuje jego rozmiar i blokuje wybór; serwer zawsze dopasowuje planszę do pokoju, również przy równoczesnym dołączaniu. Po wyjściu ostatniego gracza pokój znika i rozmiar można wybrać na nowo.
 - Utworzenie lub dołączenie nie wymaga zakończenia podglądu ustawień: brak odpowiedzi podglądu pokazuje ostrzeżenie, ale nie blokuje formularza. Nieistniejący pokój powstaje automatycznie przy pierwszym dołączeniu.
-- Nowe dołączenie (także po odświeżeniu lub utracie połączenia) rozpoczyna nową planszę z pustymi zaznaczeniami. Ustawienia pokoju i imię pozostają zapisane.
+- Nowe dołączenie rozpoczyna nową planszę. Wznawianie zapisanej sesji przywraca tę samą planszę i zaznaczenia.
 
 ## Ważne pliki
 
 Treści aplikacji są rozdzielone w `src/data/`:
 
-- `texts.ts` — Twoje hasła na kafelkach (wspólne dla klienta i serwera).
+- `texts.ts` — osobne tablice haseł współdzielone przez klienta i serwer.
 - `summaryMessages.ts` — 10 tekstów podsumowania w liczbie pojedynczej i mnogiej oraz tekst solo.
 - `icons.ts` — ikonki interfejsu i kolejność ikon na kafelkach.
 - `uiTexts.ts` — etykiety, opisy, powiadomienia i szablony komunikatów interfejsu.
@@ -57,10 +58,10 @@ Komponenty renderują te dane, a `src/shared/` i `src/utils/` zawierają logikę
 - Podsumowanie wybiera jeden z 10 żartobliwych świątecznych tekstów z nazwami pozostałych graczy (dokładnie takimi, jakie wpisano w grze). Tekst jest wspólny i stały dla danej rundy; gra solo ma osobny komunikat.
 - „Zagrajmy ponownie” oznacza gotowość. Gdy wszyscy obecni ją potwierdzą, serwer losuje nowe plansze, zeruje zaznaczenia i przenosi wszystkich do widoku pokoju.
 - Osoba dołączająca po finale widzi podsumowanie i może potwierdzić gotowość. Wyjście lub rozłączenie usuwa ją z oczekujących na rewanż.
-- Po wyjściu lub wykrytym rozłączeniu serwer usuwa planszę i zaznaczenia tej osoby; powrót oznacza nową planszę z pustymi zaznaczeniami. Nie zmienia to plansz pozostałych osób. Wyniki już zakończonej rundy pozostają w podsumowaniu jako zapis finału. Po wyjściu ostatniej osoby pokój jest usuwany.
+- Jawne wyjście usuwa planszę i zaznaczenia tej osoby. Po przejściowym rozłączeniu serwer przechowuje miejsce przez 30 minut; powrót odtwarza tę samą planszę i zaznaczenia. Restart backendu nadal usuwa stan z pamięci. Po wyjściu ostatniej osoby pokój jest usuwany.
 - Lista graczy rozpoznaje osoby po ID połączenia. Imię musi być unikalne wśród obecnych graczy w danym pokoju (bez rozróżniania wielkości liter i skrajnych spacji). Zajęte imię powoduje odmowę dołączenia z sugestią dopisania liczby. Wyjście lub wykryte rozłączenie zwalnia imię; w innym pokoju można używać tego samego imienia.
 - Dołączanie ma limit 8 sekund. Brak potwierdzenia odblokowuje formularz; spóźnione odpowiedzi poprzedniej próby nie zastępują nowej sesji.
-- Imię, pokój i rozmiar są zapisywane w `sessionStorage` danej karty, nie w `localStorage`. Odświeżenie zachowuje preferencje; zwykła nowa karta zaczyna z pustym imieniem i pokojem. Przywracanie sesji lub duplikowanie karty przez przeglądarkę może zachować dane. Stare wpisy w `localStorage` nie są odczytywane.
+- Imię, pokój, rozmiar i pula są zapisywane w `sessionStorage` danej karty. Token odzyskiwania sesji trafia do `localStorage`, dzięki czemu zamknięcie i ponowne otwarcie aplikacji może przywrócić to samo miejsce, planszę i zaznaczenia do czasu wygaśnięcia sesji na serwerze.
 - Otwarcie adresu pokoju lub jego podsumowania uzupełnia nazwę pokoju w formularzu, również gdy karta ma zapisaną inną nazwę. Nie przywraca sesji ani nie dołącza automatycznie; adres wraca do strony głównej. Przycisk kopiowania nadal kopiuje samą nazwę pokoju.
 - Niedostępny `sessionStorage` nie blokuje gry: preferencje pozostają w pamięci React, a interfejs informuje o braku zapisu.
 - Zmiana widoku przenosi fokus na jego nagłówek.
@@ -76,11 +77,11 @@ Komponenty renderują te dane, a `src/shared/` i `src/utils/` zawierają logikę
 - `npm run verify:fix` — Biome z bezpiecznymi poprawkami, następnie typecheck frontendu i backendu. Niepowodzenie pierwszego kroku zatrzymuje drugi.
 - Wszystkie komendy Biome oraz pre-commit używają `--error-on-warnings`; pozostałe błędy i ostrzeżenia kończą kontrolę niepowodzeniem.
 - `npm run typecheck` — TypeScript: frontend, backend oraz testy `.mts` przez `tsconfig.tests.json`.
-- `npm test` — 32 testy jednostkowe/integracyjne, kolejno frontend/narzędzia i backend; wymagają zależności obu pakietów. Bez uruchamiania przeglądarki.
-- `npm run test:frontend` — 15 testów jednostkowych w `tests/unit/`: sygnały, walidacja przydziału planszy, kontrola commita oraz oczekiwanie na publikację i błędy API hostingów. Nie są to testy interfejsu w przeglądarce.
-- `npm run test:backend` lub `npm test --prefix server` — 17 testów w `server/tests/`: losowanie, wspólne reguły/dane gry i integracja Socket.IO, w tym potwierdzanie i ponawianie ruchów, zajęte nazwy graczy, nieprawidłowe komunikaty, błędne/spóźnione ruchy, równoczesne BINGO i rozłączenia.
+- `npm test` — 36 testów jednostkowych/integracyjnych, kolejno frontend/narzędzia i backend; wymagają zależności obu pakietów. Bez uruchamiania przeglądarki.
+- `npm run test:frontend` — 17 testów jednostkowych w `tests/unit/`: sygnały, walidacja przydziału planszy, rozdzielenie wersji pul, token sesji, kontrola commita oraz oczekiwanie na publikację i błędy API hostingów. Nie są to testy interfejsu w przeglądarce.
+- `npm run test:backend` lub `npm test --prefix server` — 19 testów w `server/tests/`: losowanie, wspólne reguły/dane gry i integracja Socket.IO, w tym potwierdzanie i ponawianie ruchów, blokada źródła tekstów, zajęte nazwy graczy, nieprawidłowe komunikaty, błędne/spóźnione ruchy, równoczesne BINGO, rozłączenia i wznowienie sesji.
 - `npm run test:e2e:install` — pobranie Chromium, Firefox i WebKit do Playwright (ponów po aktualizacji Playwright); na Linux CI może być potrzebne `npx playwright install --with-deps chromium firefox webkit`.
-- `npm run test:e2e` — 14 scenariuszy w 5 projektach (70 wykonań): Chromium, Firefox, WebKit oraz emulowane Pixel 7 i iPhone 13. Gra/rewanż, oczekiwanie na wynik BINGO, utrata potwierdzenia ruchu i retry, adresy bez `#` i uzupełnianie nazwy pokoju z adresu, fokus, sessionStorage (odświeżenie, nowa karta i błędy zapisu/odczytu), blokowanie zajętych nazw, kopiowanie nazwy pokoju i błąd schowka, odrzucenie/timeout dołączania, utrata połączenia i RWD z powiększonym tekstem.
+- `npm run test:e2e` — 14 scenariuszy w 5 projektach (70 wykonań): Chromium, Firefox, WebKit oraz emulowane Pixel 7 i iPhone 13. Gra/rewanż, oczekiwanie na wynik BINGO, utrata potwierdzenia ruchu i retry, adresy bez `#` i uzupełnianie nazwy pokoju z adresu, fokus, pamięć preferencji i sesji, blokowanie zajętych nazw, kopiowanie nazwy pokoju i błąd schowka, odrzucenie/timeout dołączania, utrata połączenia i RWD z powiększonym tekstem.
 - `npm run test:all` — testy jednostkowe/integracyjne oraz E2E.
 - Pre-commit hook (Husky + lint-staged) uruchamia `biome check --write` dla plików JS/TS/JSX/TSX (także MTS/CTS), JSON/JSONC, CSS, Markdown, YAML i HTML dodanych do staging area, następnie pełny typecheck aplikacji i testów. Poprawki formatowania i bezpieczne poprawki lintowania są automatycznie dodawane do tego samego commita; nie trzeba wykonywać ponownego `git add` ani cofać commita. Wynik Biome jest widoczny także przy sukcesie. Pozostałe ostrzeżenia Biome lub błędy którejkolwiek kontroli blokują commit.
 - Biome ma konfigurację w `biome.json` i pomija pliki ignorowane przez Git oraz lockfile. Markdown nie jest objęty skonfigurowanym formatowaniem.
@@ -181,8 +182,9 @@ Uwaga: wszystko co zaczyna się od `VITE_` trafia do bundla i jest publiczne —
 ### Backend
 
 - `PORT` — port nasłuchiwania serwera (na Render ustawiany automatycznie; lokalnie fallback `3001`).
+- `RESUME_GRACE_MS` — czas karencji po utracie połączenia; domyślnie `1800000` ms (30 minut). `0` wyłącza wznawianie.
 
-Backend nie wczytuje automatycznie `server/.env`. Ustaw `PORT` w środowisku procesu, np. `$env:PORT="3001"` w PowerShell, lub w panelu hostingu.
+Backend nie wczytuje automatycznie `server/.env`. Ustaw zmienne w środowisku procesu, np. `$env:PORT="3001"` w PowerShell, lub w panelu hostingu.
 
 ## Deploy (Netlify + Render)
 
@@ -248,8 +250,7 @@ Przycisk „Przetestuj sygnał” pozwala sprawdzić włączone opcje.
 Wibracje wymagają obsługi `navigator.vibrate` — Safari na iPhonie ich nie obsługuje.
 Nie są to powiadomienia systemowe/push: sygnały działają wyłącznie w widocznej stronie.
 Po zawieszeniu dźwięku przez system może być potrzebne jego ponowne włączenie przyciskiem; aplikacja pokaże błąd.
-Po przejściu do tła lub zablokowaniu telefonu przeglądarka może zawiesić połączenie.
-Po jego utracie trzeba dołączyć ponownie — obecna wersja nie przywraca poprzedniej planszy.
+Po przejściu do tła lub zablokowaniu telefonu przeglądarka może zawiesić połączenie. Po powrocie w ciągu 30 minut aplikacja automatycznie przywraca sesję, planszę i zaznaczenia.
 
 ## Uruchomienie lokalne
 
@@ -277,6 +278,25 @@ Po instalacji zależności obu pakietów możesz uruchomić frontend i backend j
 ```powershell
 npm run dev:all
 ```
+
+Jeśli port lokalny jest zajęty, zamknij procesy deweloperskie na domyślnych
+portach aplikacji:
+
+```powershell
+npm run dev:kill-ports
+```
+
+Komenda bez argumentów sprawdza porty 3000–3010, 3199, 4173–4179,
+5173–5182 i 5189–5195. Możesz wskazać własne porty lub zakresy:
+
+```powershell
+npm run dev:kill-ports -- 3001,5173,5200-5210
+npm run dev:kill-ports -- --dry-run 3000-5300
+```
+
+`--dry-run` tylko wypisuje procesy i nie kończy ich. Normalne uruchomienie
+zamyka wskazane PID-y oraz powiązane wrappery Vite, nodemon i npm, aby
+automatyczny restart nie zajął portu ponownie.
 
 Komenda używa `.env.dev` frontendu i domyślnego portu backendu 3001. `Ctrl+C` zatrzymuje oba procesy; zakończenie jednego również zatrzymuje drugi. `npm run dev` nadal uruchamia wyłącznie frontend.
 Backend korzysta z `tsx`, aby importować współdzielone pliki TypeScript z pakietu ESM frontendu.

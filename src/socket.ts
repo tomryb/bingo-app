@@ -6,5 +6,12 @@ import type {
 
 const SERVER_URL = import.meta.env.VITE_SERVER_URL ?? "http://localhost:3001";
 
-export const socket: Socket<ServerToClientEvents, ClientToServerEvents> =
-  io(SERVER_URL);
+export const socket: Socket<ServerToClientEvents, ClientToServerEvents> = io(
+  SERVER_URL,
+  {
+    closeOnBeforeunload: false,
+    reconnection: true,
+    reconnectionDelayMax: 5000,
+    tryAllTransports: true,
+  },
+);

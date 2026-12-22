@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite --mode dev",
     "dev:all": "concurrently --kill-others --names BE,FE \"npm run dev --prefix server\" \"npm run dev\"",
+    "dev:kill-ports": "node scripts/kill-ports.mjs",
     "build": "tsc -b && vite build --mode prod",
     "preview": "vite preview",
     "clean": "node scripts/clean.mjs",

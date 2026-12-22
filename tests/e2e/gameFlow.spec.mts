@@ -97,6 +97,13 @@ test("two players create and join a room, finish a round and replay together", a
     await expect(
       first.getByRole("status").filter({ hasText: markedText }),
     ).toBeVisible();
+    await first.getByLabel(UI.showPlayerTiles("Kuba")).click();
+    await expect(
+      first.locator(".player-marks li").filter({
+        hasText:
+          markedText.length > 54 ? `${markedText.slice(0, 54)}…` : markedText,
+      }),
+    ).toBeVisible();
 
     for (const index of [0, 1, 2]) {
       await tiles(first).nth(index).click();

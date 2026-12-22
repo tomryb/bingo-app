@@ -9,12 +9,16 @@ import { findBingoLine } from "../utils/checkBingo";
 
 interface BingoBoardProps {
   board: BoardAssignment;
+  disabled?: boolean;
 }
 
-export default function BingoBoard({ board }: BingoBoardProps) {
+export default function BingoBoard({
+  board,
+  disabled = false,
+}: BingoBoardProps) {
   const { size, roomId, boardTexts } = board;
-  const [selected, setSelected] = useState<boolean[]>(() =>
-    Array<boolean>(size * size).fill(false),
+  const [selected, setSelected] = useState<boolean[]>(
+    () => board.selected ?? Array<boolean>(size * size).fill(false),
   );
   const winningLine = findBingoLine(selected, size);
   const markedCount = selected.filter(Boolean).length;
@@ -58,6 +62,8 @@ export default function BingoBoard({ board }: BingoBoardProps) {
 
   function toggle(index: number) {
     if (pending.current) return;
+    if (selected[index] && !window.confirm(UI.confirmUnmark(boardTexts[index])))
+      return;
     const copy = [...selected];
     copy[index] = !copy[index];
     setSelected(copy);
@@ -109,7 +115,7 @@ export default function BingoBoard({ board }: BingoBoardProps) {
             type="button"
             key={text}
             onClick={() => toggle(i)}
-            disabled={waiting}
+            disabled={waiting || disabled}
             aria-pressed={selected[i]}
             className={`bingo-tile${selected[i] ? " is-selected" : ""}${winningLine?.includes(i) ? " is-winning" : ""}`}
           >

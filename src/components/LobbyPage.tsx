@@ -6,13 +6,14 @@ import { UI } from "../data/uiTexts";
 import type { useLobbyPreferences } from "../hooks/useLobbyPreferences";
 import type { useRoomPreview } from "../hooks/useRoomPreview";
 import { MAX_PLAYER_NAME_LENGTH, MAX_ROOM_NAME_LENGTH } from "../shared/limits";
-import { AVAILABLE_SIZES } from "../utils/boardAssignment";
+import { availableSizes } from "../shared/textPools";
 
 interface LobbyPageProps {
   preferences: ReturnType<typeof useLobbyPreferences>;
   preview: ReturnType<typeof useRoomPreview>;
   connected: boolean;
   joining: boolean;
+  resuming: boolean;
   onJoin: (event: FormEvent<HTMLFormElement>) => void;
 }
 
@@ -21,12 +22,30 @@ export default function LobbyPage({
   preview,
   connected,
   joining,
+  resuming,
   onJoin,
 }: LobbyPageProps) {
-  const { size, setSize, roomId, setRoomId, userName, setUserName } =
-    preferences;
+  const {
+    size,
+    sizes,
+    source,
+    setSource,
+    setSize,
+    roomId,
+    setRoomId,
+    userName,
+    setUserName,
+  } = preferences;
+  const effectiveSizes = preview.info?.source
+    ? availableSizes(preview.info.source)
+    : preview.info?.size !== null && preview.info
+      ? availableSizes("custom")
+      : sizes;
   const normalizedRoomId = roomId.trim();
   const existingSize = preview.info?.size ?? null;
+  const effectiveSource =
+    existingSize !== null ? (preview.info?.source ?? "custom") : source;
+  const busy = joining || resuming;
   const effectiveSize = existingSize ?? size;
   const roomStatus = !normalizedRoomId
     ? UI.enterRoom
@@ -71,9 +90,43 @@ export default function LobbyPage({
               required
               maxLength={MAX_PLAYER_NAME_LENGTH}
               autoComplete="nickname"
-              disabled={joining}
+              disabled={busy}
             />
           </label>
+          <p className="size-label" id="source-label">
+            {UI.sourceLabel}
+          </p>
+          <fieldset
+            className="size-options source-options"
+            aria-labelledby="source-label"
+          >
+            <button
+              className="size-option"
+              type="button"
+              disabled={busy || existingSize !== null}
+              aria-pressed={effectiveSource === "custom"}
+              onClick={() => setSource("custom")}
+            >
+              <strong>{UI.sourceCustom}</strong>
+            </button>
+            {/* TODO: Remove this temporary Marta option after the one-off game. */}
+            <button
+              className="size-option"
+              type="button"
+              disabled={
+                busy ||
+                existingSize !== null ||
+                availableSizes("marta").length === 0
+              }
+              aria-pressed={effectiveSource === "marta"}
+              onClick={() => setSource("marta")}
+            >
+              <strong>{UI.sourceMarta}</strong>
+            </button>
+          </fieldset>
+          {existingSize !== null && (
+            <p className="card-note">{UI.sourceLocked}</p>
+          )}
           <label className="field">
             {UI.roomLabel}
             <input
@@ -83,7 +136,7 @@ export default function LobbyPage({
               placeholder={UI.roomPlaceholder}
               required
               maxLength={MAX_ROOM_NAME_LENGTH}
-              disabled={joining}
+              disabled={busy}
             />
           </label>
           <p className="size-label" id="size-label">
@@ -96,9 +149,7 @@ export default function LobbyPage({
                 type="button"
                 key={s}
                 disabled={
-                  joining ||
-                  existingSize !== null ||
-                  !AVAILABLE_SIZES.includes(s)
+                  busy || existingSize !== null || !effectiveSizes.includes(s)
                 }
                 aria-pressed={effectiveSize === s}
                 onClick={() => setSize(s)}
@@ -111,7 +162,7 @@ export default function LobbyPage({
             ))}
           </fieldset>
           <p className="card-note" role="status">
-            {roomStatus}
+            {resuming ? UI.resuming : roomStatus}
           </p>
           {!preview.info && preview.failed && (
             <button
@@ -127,13 +178,13 @@ export default function LobbyPage({
             type="submit"
             disabled={
               !connected ||
-              joining ||
+              busy ||
               !normalizedRoomId ||
               !userName.trim() ||
-              AVAILABLE_SIZES.length === 0
+              effectiveSizes.length === 0
             }
           >
-            {joining
+            {busy
               ? UI.preparing
               : existingSize !== null
                 ? UI.joinRoom
@@ -141,7 +192,7 @@ export default function LobbyPage({
                   ? UI.createRoom
                   : UI.createOrJoin}
           </button>
-          {AVAILABLE_SIZES.length === 0 && (
+          {effectiveSizes.length === 0 && (
             <p className="form-error">{UI.insufficientTexts}</p>
           )}
           <p className="card-note">{UI.joinNote}</p>

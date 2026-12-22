@@ -6,19 +6,27 @@ import CopyRoomButton from "./CopyRoomButton";
 
 interface GamePageProps {
   board: BoardAssignment;
+  boardKey: string;
   userName: string;
   players: PlayerIdentity[];
   selfId: string | undefined;
+  offline: boolean;
   onLeave: () => void;
 }
 
 export default function GamePage({
   board,
+  boardKey,
   userName,
   players,
   selfId,
+  offline,
   onLeave,
 }: GamePageProps) {
+  function preview(text: string) {
+    return text.length > 54 ? `${text.slice(0, 54)}…` : text;
+  }
+
   return (
     <main>
       <div className="room-heading">
@@ -34,8 +42,13 @@ export default function GamePage({
           {UI.leave}
         </button>
       </div>
+      {offline && (
+        <div className="offline-banner" role="status">
+          {UI.connectionLost}
+        </div>
+      )}
       <div className="game-layout">
-        <BingoBoard key={board.roundId} board={board} />
+        <BingoBoard key={boardKey} board={board} disabled={offline} />
         <aside className="game-sidebar">
           <section className="sidebar-card">
             <h2>
@@ -43,14 +56,42 @@ export default function GamePage({
             </h2>
             <ul className="player-list">
               {players.map((player) => (
-                <li className="player-chip" key={player.id}>
-                  <span className="player-avatar" aria-hidden="true">
-                    {player.user.charAt(0).toUpperCase()}
-                  </span>
-                  <span>
-                    {player.user}
-                    {player.id === selfId ? UI.selfSuffix : ""}
-                  </span>
+                <li
+                  className={`player-entry${player.offline ? " is-offline" : ""}`}
+                  key={player.id}
+                >
+                  <details>
+                    <summary
+                      className="player-chip"
+                      aria-label={UI.showPlayerTiles(player.user)}
+                    >
+                      <span className="player-avatar" aria-hidden="true">
+                        {player.user.charAt(0).toUpperCase()}
+                      </span>
+                      <span className="player-name">
+                        {player.user}
+                        {player.id === selfId ? UI.selfSuffix : ""}
+                        {player.offline ? UI.offlineSuffix : ""}
+                      </span>
+                      <span className="player-chevron" aria-hidden="true">
+                        {ICONS.chevron}
+                      </span>
+                    </summary>
+                    <div className="player-marks">
+                      <span className="player-marks-label">
+                        {UI.markedTiles}
+                      </span>
+                      {player.markedTexts?.length ? (
+                        <ul>
+                          {player.markedTexts.map((text) => (
+                            <li key={text}>{preview(text)}</li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p>{UI.noMarkedTiles}</p>
+                      )}
+                    </div>
+                  </details>
                 </li>
               ))}
             </ul>

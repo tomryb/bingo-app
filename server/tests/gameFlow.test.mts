@@ -169,6 +169,13 @@ function observe(client: TestSocket) {
   return { marks, summaries };
 }
 
+function dropConnection(client: TestSocket) {
+  return new Promise<void>((resolve) => {
+    client.once("disconnect", () => resolve());
+    client.io.engine.close();
+  });
+}
+
 test("absolute marks acknowledge authoritative state and retries do not toggle or notify twice", async (t) => {
   const connect = await startServer(t);
   const first = await connect();
@@ -242,7 +249,9 @@ test("names are unique within a room and released when a player leaves", async (
   }
   const state = nextEvent(first, "room-state");
   assert.equal((await join(first, roomId, "Tomasz")).roundId, board.roundId);
-  assert.deepEqual((await state).players, [{ id: first.id, user: "Tomasz" }]);
+  assert.deepEqual((await state).players, [
+    { id: first.id, user: "Tomasz", markedTexts: [] },
+  ]);
   await join(second, "another-room", "Tomasz");
   second.emit("leave-room", { roomId: "another-room" });
   await sync(second, "another-room");
@@ -251,6 +260,22 @@ test("names are unique within a room and released when a player leaves", async (
   await sync(first, roomId);
   const third = await connect();
   await join(third, roomId, "Tomasz");
+});
+
+test("room names are canonicalized without case sensitivity", async (t) => {
+  const connect = await startServer(t);
+  const first = await connect();
+  const second = await connect();
+  const firstBoard = await join(first, "  WIGILIA  ", "Ania");
+  const secondBoard = await join(second, "Wigilia", "Kuba", 5);
+
+  assert.equal(firstBoard.roomId, "wigilia");
+  assert.equal(secondBoard.roomId, "wigilia");
+  assert.equal(secondBoard.size, firstBoard.size);
+  assert.deepEqual(await sync(second, " WIGILIA "), {
+    roomId: "wigilia",
+    size: 3,
+  });
 });
 
 test("Socket.IO preserves room size, boards, winner order, readiness and exit flow", {
@@ -369,7 +394,12 @@ test("invalid, foreign and stale marks cannot change a round or its final snapsh
 
   const lateSummary = nextEvent(outsider, "round-ended");
   await join(outsider, roomId, "Ola");
-  assert.deepEqual(await lateSummary, snapshot);
+  const expandedSummary = await lateSummary;
+  assert.deepEqual(
+    expandedSummary.players.map((player) => player.user),
+    ["Ania", "Kuba", "Ola"],
+  );
+  assert.equal(expandedSummary.players[2].markedCount, 0);
 
   const restarted = nextEvent(first, "join-accepted");
   for (const client of [first, second, outsider]) {
@@ -442,7 +472,13 @@ test("disconnecting during play removes the player; reconnecting starts a clean 
   );
   second.disconnect();
   assert.deepEqual(await left, { roomId, id: oldId, user: "Kuba" });
-  assert.deepEqual((await remaining).players, [{ id: first.id, user: "Ania" }]);
+  assert.deepEqual((await remaining).players, [
+    {
+      id: first.id,
+      user: "Ania",
+      markedTexts: [board.boardTexts[0]],
+    },
+  ]);
 
   const reconnected = await connect();
   const newBoard = await join(reconnected, roomId, "Kuba");
@@ -518,8 +554,8 @@ test("disconnects remove ready players and stop absent players blocking a replay
   const newcomer = await connect();
   await join(newcomer, roomId, "Iga");
   assert.deepEqual((await state).players, [
-    { id: second.id, user: "Kuba" },
-    { id: newcomer.id, user: "Iga" },
+    { id: second.id, user: "Kuba", markedTexts: [] },
+    { id: newcomer.id, user: "Iga", markedTexts: [] },
   ]);
   const mark = nextEvent(newcomer, "mark");
   second.emit("mark", { roomId, roundId: newBoard.roundId, index: 0 });
@@ -730,7 +766,9 @@ test("room and user normalization preserves version rejection and valid joins", 
   const board = await join(client, `  ${roomId}  `, "  Ania  ", 3, "join-123");
   assert.equal(board.roomId, roomId);
   assert.equal(board.joinRequestId, "join-123");
-  assert.deepEqual((await state).players, [{ id: client.id, user: "Ania" }]);
+  assert.deepEqual((await state).players, [
+    { id: client.id, user: "Ania", markedTexts: [] },
+  ]);
   assert.deepEqual(await sync(client, ` ${roomId} `), { roomId, size: 3 });
   client.emit("unwatch-room");
   const repeated = await join(client, roomId, "Ania", 5, "repeat-join");
@@ -743,6 +781,54 @@ test("room and user normalization preserves version rejection and valid joins", 
   const boundaryState = nextEvent(client, "room-state");
   await join(client, boundaryRoom, boundaryUser);
   assert.deepEqual((await boundaryState).players, [
-    { id: client.id, user: boundaryUser },
+    { id: client.id, user: boundaryUser, markedTexts: [] },
   ]);
+});
+
+test("a room locks its text source and rejects a different pool", async (t) => {
+  const connect = await startServer(t);
+  const first = await connect();
+  const second = await connect();
+  const roomId = "source-lock";
+  await join(first, roomId, "Ania");
+  const rejected = nextEvent(second, "join-rejected");
+  second.emit("join-room", {
+    roomId,
+    user: "Marta",
+    size: 3,
+    source: "marta",
+    textsVersion: TEXTS_VERSION,
+  });
+  assert.equal((await rejected).reason, "source-changed");
+  assert.deepEqual(await sync(second, roomId), { roomId, size: 3 });
+});
+
+test("a lost connection resumes the same board and marks with a token", async (t) => {
+  const connect = await startServer(t);
+  const first = await connect();
+  const peer = await connect();
+  const roomId = "resume-master";
+  const board = await join(first, roomId, "Ania");
+  await join(peer, roomId, "Kuba");
+  assert.ok(board.sessionToken);
+  const marked = await first.timeout(3000).emitWithAck("set-mark", {
+    roomId,
+    roundId: board.roundId,
+    index: 4,
+    marked: true,
+  });
+  assert.equal(marked.accepted, true);
+  await dropConnection(first);
+
+  const returned = await connect();
+  const result = await returned.timeout(3000).emitWithAck("resume-session", {
+    roomId,
+    token: board.sessionToken,
+  });
+  assert.equal(result.ok, true);
+  if (!result.ok) throw new Error("Resume failed");
+  assert.deepEqual(result.board.boardTexts, board.boardTexts);
+  assert.equal(result.board.roundId, board.roundId);
+  assert.equal(result.board.selected?.[4], true);
+  assert.equal(result.board.source, "custom");
 });

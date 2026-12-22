@@ -3,7 +3,7 @@ export const UI = {
   summaryPageTitle: "Podsumowanie — Świąteczne Bingo",
   tagline: "Małe chwile, wielka radość",
   connected: "Połączeni świątecznie",
-  connecting: "Łączenie z serwerem…",
+  connecting: "Budzimy serwer… Może to potrwać około 1 minuty.",
   heroEyebrow: "✦ Przy jednym stole",
   heroTitle: "Niech te święta",
   heroSubtitle: "będą pełne",
@@ -17,6 +17,14 @@ export const UI = {
   namePlaceholder: "Imię lub pseudonim",
   roomLabel: "Nazwa pokoju",
   roomPlaceholder: "np. wigilia-u-babci",
+  sourceLabel: "Zestaw haseł",
+  sourceCustom: "Twoje teksty",
+  // TODO: Remove this label with the temporary Marta source.
+  sourceMarta: "Teksty Marty",
+  sourceLocked:
+    "Ten pokój używa własnego zestawu haseł — nie można go zmienić.",
+  sourceChanged:
+    "Ten pokój używa innego zestawu haseł. Wybierz ustawienia tego pokoju i spróbuj ponownie.",
   sizeLabel: "Rozmiar planszy",
   enterRoom: "Wpisz nazwę pokoju, aby sprawdzić jego ustawienia.",
   awaitingConnection: "Oczekiwanie na połączenie z serwerem.",
@@ -62,10 +70,23 @@ export const UI = {
     "Serwer nie potwierdził ruchu. Ponów potwierdzenie lub wyjdź z pokoju.",
   retryMark: "Ponów potwierdzenie ruchu",
   markRejected: "Serwer odrzucił ruch. Przywrócono potwierdzony stan planszy.",
+  confirmUnmark: (text: string) =>
+    `Odznaczyć „${text.length > 54 ? `${text.slice(0, 54)}…` : text}”?`,
+  markedTiles: "Zaznaczone hasła",
+  noMarkedTiles: "Brak zaznaczonych haseł",
+  showPlayerTiles: (user: string) => `Pokaż zaznaczone hasła gracza ${user}`,
   boardHint: "✨ Pełny rząd, kolumna lub przekątna = BINGO!",
   lookupError:
     "Nie udało się sprawdzić pokoju. Możesz nadal utworzyć pokój lub dołączyć.",
   disconnected: "Utracono połączenie. Po jego przywróceniu dołącz ponownie.",
+  connectionLost:
+    "Brak połączenia. Zachowaliśmy miejsce, planszę i zaznaczenia — czekamy na powrót sieci.",
+  offlineSuffix: " (brak połączenia)",
+  resumed: "Przywrócono planszę i zaznaczenia.",
+  resuming: "Przywracamy sesję…",
+  sessionExpired:
+    "Sesja wygasła albo serwer został zrestartowany. Dołącz do pokoju ponownie.",
+  sessionReplaced: "Ta sesja została otwarta w innej karcie lub przeglądarce.",
   connectionError: "Nie można połączyć się z serwerem.",
   invalidBoard:
     "Nieprawidłowa plansza. Odśwież stronę i sprawdź wersję serwera.",

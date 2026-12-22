@@ -9,17 +9,30 @@ import { toast } from "react-hot-toast";
 import { ICONS } from "../data/icons";
 import type { FeedbackKind } from "../data/notificationFeedback";
 import { UI } from "../data/uiTexts";
+import {
+  readStoredSession,
+  type StoredSession,
+  writeStoredSession,
+} from "../services/resumeSession";
 import { playerMessage } from "../shared/playerMessage";
+import { normalizeRoomId } from "../shared/roomId";
+import { poolVersion } from "../shared/textPools";
 import { socket } from "../socket";
-import { TEXTS_VERSION } from "../textsVersion";
 import type {
   BoardAssignment,
   BoardSize,
   PlayerIdentity,
   RoundSummary,
+  TextSource,
 } from "../types/bingo";
-import type { MarkNotification, RoundReadiness } from "../types/socket";
+import type {
+  MarkNotification,
+  ResumeResult,
+  RoundReadiness,
+} from "../types/socket";
 import { isValidBoardAssignment } from "../utils/boardAssignment";
+
+const RESUME_TIMEOUT_MS = 8000;
 
 function subscribeConnection(onChange: () => void) {
   socket.on("connect", onChange);
@@ -34,10 +47,12 @@ interface JoinRequest {
   roomId: string;
   size: BoardSize;
   user: string;
+  source: TextSource;
 }
 
 export function useGameSession(
   onSizeAssigned: (size: BoardSize) => void,
+  onSourceAssigned: (source: TextSource) => void,
   signal: (kind: FeedbackKind) => void,
 ) {
   const connected = useSyncExternalStore(
@@ -45,16 +60,15 @@ export function useGameSession(
     () => socket.connected,
   );
   const [board, setBoard] = useState<BoardAssignment | null>(null);
+  const [boardEpoch, setBoardEpoch] = useState(0);
   const [summary, setSummary] = useState<RoundSummary | null>(null);
   const [players, setPlayers] = useState<PlayerIdentity[]>([]);
   const [readiness, setReadiness] = useState<
     Pick<RoundReadiness, "ready" | "members">
-  >({
-    ready: [],
-    members: [],
-  });
+  >({ ready: [], members: [] });
   const [joining, setJoining] = useState(false);
-  // Socket.IO may deliver the next event before React commits the previous update.
+  const [offline, setOffline] = useState(false);
+  const [resuming, setResuming] = useState(false);
   const activeBoard = useRef<BoardAssignment | null>(null);
   const pendingJoin = useRef<(JoinRequest & { joinRequestId: string }) | null>(
     null,
@@ -65,6 +79,22 @@ export function useGameSession(
     joinTimer.current = null;
   }, []);
   const roundFinished = useRef(false);
+  const [initialSession] = useState(readStoredSession);
+  const session = useRef<StoredSession | null>(initialSession);
+  const resumeInFlight = useRef(false);
+  const resumeRun = useRef(0);
+
+  const rememberSession = useCallback((next: StoredSession | null) => {
+    session.current = next;
+    writeStoredSession(next);
+  }, []);
+
+  const emitLeave = useCallback((roomId: string, token?: string) => {
+    const secret =
+      token ??
+      (session.current?.roomId === roomId ? session.current.token : "");
+    socket.emit("leave-room", secret ? { roomId, token: secret } : { roomId });
+  }, []);
 
   const finishJoin = useCallback(() => {
     clearJoinTimer();
@@ -74,16 +104,101 @@ export function useGameSession(
 
   const reset = useCallback(() => {
     finishJoin();
+    rememberSession(null);
     activeBoard.current = null;
     roundFinished.current = false;
     setBoard(null);
     setSummary(null);
     setPlayers([]);
     setReadiness({ ready: [], members: [] });
-  }, [finishJoin]);
+    setOffline(false);
+    toast.dismiss("connection-lost");
+  }, [finishJoin, rememberSession]);
+
+  const applyResumed = useCallback(
+    (result: Extract<ResumeResult, { ok: true }>, hadBoard: boolean) => {
+      const resumed = result.board;
+      if (
+        !isValidBoardAssignment(resumed) ||
+        !resumed.sessionToken ||
+        resumed.roomId !== session.current?.roomId
+      ) {
+        emitLeave(resumed.roomId, resumed.sessionToken);
+        reset();
+        toast.error(UI.invalidBoard);
+        return;
+      }
+      onSizeAssigned(resumed.size);
+      onSourceAssigned(resumed.source);
+      activeBoard.current = resumed;
+      roundFinished.current = result.summary !== null;
+      rememberSession({ roomId: resumed.roomId, token: resumed.sessionToken });
+      setBoard(resumed);
+      setBoardEpoch((value) => value + 1);
+      setSummary(result.summary);
+      setReadiness(
+        result.readiness
+          ? { ready: result.readiness.ready, members: result.readiness.members }
+          : { ready: [], members: [] },
+      );
+      setOffline(false);
+      toast.dismiss("connection-lost");
+      if (hadBoard) toast.success(UI.resumed);
+    },
+    [emitLeave, onSizeAssigned, onSourceAssigned, rememberSession, reset],
+  );
+
+  const attemptResume = useCallback(() => {
+    const stored = session.current;
+    if (!stored || resumeInFlight.current || pendingJoin.current) return;
+    resumeInFlight.current = true;
+    const run = ++resumeRun.current;
+    setResuming(true);
+    socket
+      .timeout(RESUME_TIMEOUT_MS)
+      .emit(
+        "resume-session",
+        { roomId: stored.roomId, token: stored.token },
+        (error, result) => {
+          if (run !== resumeRun.current) return;
+          resumeInFlight.current = false;
+          setResuming(false);
+          if (session.current?.token !== stored.token) return;
+          if (error) {
+            setOffline(true);
+            toast.error(UI.connectionLost, { id: "connection-lost" });
+            return;
+          }
+          if (!result?.ok) {
+            const hadBoard = activeBoard.current !== null;
+            reset();
+            if (hadBoard) toast.error(UI.sessionExpired);
+            return;
+          }
+          applyResumed(result, activeBoard.current !== null);
+        },
+      );
+  }, [applyResumed, reset]);
 
   useEffect(() => {
-    const onDisconnect = () => {
+    if (socket.connected) attemptResume();
+  }, [attemptResume]);
+
+  useEffect(() => {
+    const onConnect = () => attemptResume();
+    const onDisconnect = (reason: string) => {
+      finishJoin();
+      resumeRun.current += 1;
+      resumeInFlight.current = false;
+      setResuming(false);
+      if (reason !== "io client disconnect" && session.current) {
+        if (activeBoard.current) {
+          setOffline(true);
+          toast.error(UI.connectionLost, { id: "connection-lost" });
+        }
+        if (reason === "io server disconnect") socket.connect();
+        return;
+      }
       reset();
       toast.error(UI.disconnected);
     };
@@ -101,25 +216,31 @@ export function useGameSession(
       if (
         assignment.roomId !== (request?.roomId ?? activeBoard.current?.roomId)
       ) {
-        socket.emit("leave-room", { roomId: assignment.roomId });
+        emitLeave(assignment.roomId, assignment.sessionToken);
         return;
       }
       finishJoin();
       if (!isValidBoardAssignment(assignment)) {
-        socket.emit("leave-room", { roomId: assignment.roomId });
+        emitLeave(assignment.roomId, assignment.sessionToken);
         reset();
         toast.error(UI.invalidBoard);
         return;
       }
       onSizeAssigned(assignment.size);
-      if (request && assignment.size !== request.size) {
+      onSourceAssigned(assignment.source);
+      if (request && assignment.size !== request.size)
         toast(UI.sizeAdjusted(assignment.size), { icon: ICONS.bell });
-      }
+      if (assignment.sessionToken)
+        rememberSession({
+          roomId: assignment.roomId,
+          token: assignment.sessionToken,
+        });
       activeBoard.current = assignment;
       roundFinished.current = false;
       setBoard(assignment);
       setSummary(null);
       setReadiness({ ready: [], members: [] });
+      setOffline(false);
     };
     const onJoinRejected = ({
       reason,
@@ -138,16 +259,16 @@ export function useGameSession(
           ? UI.nameTaken
           : reason === "not-enough-texts"
             ? UI.notEnoughTexts
-            : reason === "texts-version-mismatch"
-              ? UI.versionMismatch
-              : UI.joinError,
+            : reason === "source-changed"
+              ? UI.sourceChanged
+              : reason === "texts-version-mismatch"
+                ? UI.versionMismatch
+                : UI.joinError,
       );
-      if (reason === "texts-version-mismatch") {
+      if (reason === "texts-version-mismatch")
         console.warn("Client and server text versions do not match", {
-          client: TEXTS_VERSION,
           server: serverTextsVersion ?? "unknown",
         });
-      }
     };
     const onRequestRejected = ({
       event,
@@ -177,9 +298,11 @@ export function useGameSession(
       event.roomId === activeBoard.current?.roomId &&
       event.roundId === activeBoard.current?.roundId;
     const onRoundEnded = (result: RoundSummary) => {
-      if (!isCurrentRound(result) || roundFinished.current) return;
+      if (!isCurrentRound(result)) return;
+      const wasFinished = roundFinished.current;
       roundFinished.current = true;
       setSummary(result);
+      if (wasFinished) return;
       toast.success(
         `${playerMessage(result.winner.user, "win")} — ${UI.bingo}`,
       );
@@ -192,32 +315,22 @@ export function useGameSession(
       if (!isCurrentRound(event) || roundFinished.current) return;
       toast(
         `${playerMessage(event.user, event.marked ? "mark" : "unmark")}: "${event.text}"`,
-        {
-          icon: event.marked ? ICONS.bell : ICONS.snowflake,
-        },
+        { icon: event.marked ? ICONS.bell : ICONS.snowflake },
       );
       signal("mark");
     };
-    const onUserJoined = (player: PlayerIdentity & { roomId: string }) => {
-      if (
-        player.roomId === activeBoard.current?.roomId &&
-        player.id !== socket.id
-      ) {
-        toast(playerMessage(player.user, "join"), { icon: ICONS.tree });
-      }
+    const onSessionReplaced = (notice: { roomId: string }) => {
+      if (notice.roomId !== activeBoard.current?.roomId) return;
+      reset();
+      toast.error(UI.sessionReplaced);
     };
-    const onUserLeft = (player: PlayerIdentity & { roomId: string }) => {
-      if (
-        player.roomId === activeBoard.current?.roomId &&
-        player.id !== socket.id
-      ) {
-        toast(playerMessage(player.user, "leave"), { icon: ICONS.wave });
-      }
+    const reconnectWhenVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      if (socket.connected) attemptResume();
+      else socket.connect();
     };
-    const leaveOnUnload = () => {
-      if (activeBoard.current)
-        socket.emit("leave-room", { roomId: activeBoard.current.roomId });
-    };
+
+    socket.on("connect", onConnect);
     socket.on("disconnect", onDisconnect);
     socket.on("connect_error", onConnectError);
     socket.on("join-accepted", onJoinAccepted);
@@ -227,10 +340,13 @@ export function useGameSession(
     socket.on("round-ended", onRoundEnded);
     socket.on("round-ready", onRoundReady);
     socket.on("mark", onMark);
-    socket.on("user-joined", onUserJoined);
-    socket.on("user-left", onUserLeft);
-    window.addEventListener("beforeunload", leaveOnUnload);
+    socket.on("session-replaced", onSessionReplaced);
+    document.addEventListener("visibilitychange", reconnectWhenVisible);
+    window.addEventListener("pageshow", reconnectWhenVisible);
+    window.addEventListener("focus", reconnectWhenVisible);
+    window.addEventListener("online", reconnectWhenVisible);
     return () => {
+      socket.off("connect", onConnect);
       socket.off("disconnect", onDisconnect);
       socket.off("connect_error", onConnectError);
       socket.off("join-accepted", onJoinAccepted);
@@ -240,32 +356,37 @@ export function useGameSession(
       socket.off("round-ended", onRoundEnded);
       socket.off("round-ready", onRoundReady);
       socket.off("mark", onMark);
-      socket.off("user-joined", onUserJoined);
-      socket.off("user-left", onUserLeft);
-      window.removeEventListener("beforeunload", leaveOnUnload);
+      socket.off("session-replaced", onSessionReplaced);
+      document.removeEventListener("visibilitychange", reconnectWhenVisible);
+      window.removeEventListener("pageshow", reconnectWhenVisible);
+      window.removeEventListener("focus", reconnectWhenVisible);
+      window.removeEventListener("online", reconnectWhenVisible);
     };
-  }, [onSizeAssigned, reset, signal, finishJoin]);
+  }, [
+    attemptResume,
+    emitLeave,
+    finishJoin,
+    onSizeAssigned,
+    onSourceAssigned,
+    rememberSession,
+    reset,
+    signal,
+  ]);
 
-  useEffect(
-    () => () => {
-      clearJoinTimer();
-      const roomId = activeBoard.current?.roomId ?? pendingJoin.current?.roomId;
-      if (roomId) socket.emit("leave-room", { roomId });
-    },
-    [clearJoinTimer],
-  );
+  useEffect(() => () => clearJoinTimer(), [clearJoinTimer]);
 
   function join(request: JoinRequest) {
     if (
       !socket.connected ||
       pendingJoin.current ||
+      resumeInFlight.current ||
       !request.roomId.trim() ||
       !request.user.trim()
     )
       return;
     const normalized = {
       ...request,
-      roomId: request.roomId.trim(),
+      roomId: normalizeRoomId(request.roomId),
       user: request.user.trim(),
       joinRequestId: crypto.randomUUID(),
     };
@@ -275,15 +396,17 @@ export function useGameSession(
       if (pendingJoin.current?.joinRequestId !== normalized.joinRequestId)
         return;
       finishJoin();
-      socket.emit("leave-room", { roomId: normalized.roomId });
+      emitLeave(normalized.roomId);
       toast.error(UI.joinTimeout);
     }, 8000);
-    socket.emit("join-room", { ...normalized, textsVersion: TEXTS_VERSION });
+    socket.emit("join-room", {
+      ...normalized,
+      textsVersion: poolVersion(normalized.source),
+    });
   }
 
   function leave() {
-    if (activeBoard.current)
-      socket.emit("leave-room", { roomId: activeBoard.current.roomId });
+    if (activeBoard.current) emitLeave(activeBoard.current.roomId);
     reset();
   }
 
@@ -298,10 +421,13 @@ export function useGameSession(
   return {
     connected,
     board,
+    boardKey: board ? `${board.roundId}:${boardEpoch}` : null,
     summary,
     players,
     readiness,
     joining,
+    offline,
+    resuming,
     join,
     leave,
     restart,
