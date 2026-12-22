@@ -1,4 +1,3 @@
-import texts from "./data/texts";
-import { computeTextsVersion } from "./shared/textsVersion";
+import { poolVersion } from "./shared/textPools";
 
-export const TEXTS_VERSION = computeTextsVersion(texts);
+export const TEXTS_VERSION = poolVersion("custom");

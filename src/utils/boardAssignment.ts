@@ -1,14 +1,19 @@
-import texts from "../data/texts";
-import { TEXTS_VERSION } from "../textsVersion";
+import {
+  availableSizes,
+  isTextSource,
+  poolVersion,
+  resolvePool,
+} from "../shared/textPools";
 import type { BoardAssignment } from "../types/bingo";
-import { getAvailableBoardSizes } from "./boardSize";
 
-export const AVAILABLE_SIZES = getAvailableBoardSizes(new Set(texts).size);
+export const AVAILABLE_SIZES = availableSizes("custom");
 
 export function isValidBoardAssignment(board: BoardAssignment): boolean {
+  if (!isTextSource(board.source)) return false;
+  const texts = resolvePool(board.source);
   return (
-    board.textsVersion === TEXTS_VERSION &&
-    AVAILABLE_SIZES.includes(board.size) &&
+    board.textsVersion === poolVersion(board.source) &&
+    availableSizes(board.source).includes(board.size) &&
     typeof board.roundId === "string" &&
     board.roundId.length > 0 &&
     Array.isArray(board.boardTexts) &&

@@ -120,6 +120,9 @@
   grid-template-columns: repeat(3, 1fr);
   gap: 0.5625rem;
 }
+.source-options {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
 .size-option {
   border: 1px solid var(--field-border);
   background: transparent;

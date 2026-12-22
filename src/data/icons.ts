@@ -14,6 +14,7 @@ export const ICONS = {
   wave: "👋",
   celebration: "🎉",
   check: "✓",
+  chevron: "⌄",
 } as const;
 
 export const TILE_ICONS = [

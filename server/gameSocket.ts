@@ -1,43 +1,71 @@
 import { randomUUID } from "node:crypto";
 import type { Server } from "socket.io";
-import texts from "../src/data/texts";
-import { computeTextsVersion } from "../src/shared/textsVersion";
-import type { RoomInfo, RoundSummary } from "../src/types/bingo";
+import {
+  availableSizes,
+  poolVersion,
+  resolvePool,
+} from "../src/shared/textPools.js";
+import type { RoomInfo, TextSource } from "../src/types/bingo.js";
 import type {
   ClientToServerEvents,
   MarkResult,
+  ResumeResult,
   ServerToClientEvents,
   SetMarkRequest,
-} from "../src/types/socket";
-import { checkBingo } from "../src/utils/checkBingo";
-import { createBoard } from "./board";
+} from "../src/types/socket.js";
+import { checkBingo } from "../src/utils/checkBingo.js";
+import { createBoard } from "./board.js";
+import {
+  createPresence,
+  DEFAULT_RESUME_GRACE_MS,
+  isRecoverableDisconnect,
+} from "./presence.js";
+import {
+  createSessionToken,
+  type RoomState,
+  rekeyPlayer,
+} from "./roomState.js";
 import {
   joinRequestCorrelation,
   rejectedEventLabel,
   validateSocketRequest,
-} from "./socketValidation";
-
-const SERVER_TEXTS_VERSION = computeTextsVersion(texts);
+} from "./socketValidation.js";
 
 function normalizePlayerName(name: string) {
   return name.normalize("NFKC").toLocaleLowerCase("pl-PL");
 }
 
-interface RoomState {
-  size: 3 | 4 | 5;
-  marked: Record<string, boolean[]>;
-  usernames: Record<string, string>;
-  boards: Record<string, string[]>;
-  roundId: string;
-  summary: RoundSummary | null;
-  ready: Set<string>;
+interface GameSocketOptions {
+  resumeGraceMs?: number;
 }
 
 export function registerGameSockets(
   io: Server<ClientToServerEvents, ServerToClientEvents>,
+  { resumeGraceMs = DEFAULT_RESUME_GRACE_MS }: GameSocketOptions = {},
 ) {
   const rooms = new Map<string, RoomState>();
   const roomWatchers = new Map<string, string>();
+  const presence = createPresence(io, resumeGraceMs, (roomId, socketId) =>
+    removeRoomPlayer(socketId, roomId),
+  );
+
+  function assignment(
+    socketId: string,
+    roomId: string,
+    room: RoomState,
+    joinRequestId?: string,
+  ) {
+    return {
+      roomId,
+      size: room.size,
+      source: room.source,
+      textsVersion: room.textsVersion,
+      boardTexts: room.boards[socketId],
+      roundId: room.roundId,
+      sessionToken: room.tokens[socketId],
+      ...(joinRequestId === undefined ? {} : { joinRequestId }),
+    };
+  }
 
   function sendBoard(
     socketId: string,
@@ -45,14 +73,10 @@ export function registerGameSockets(
     room: RoomState,
     joinRequestId?: string,
   ) {
-    io.to(socketId).emit("join-accepted", {
-      roomId,
-      size: room.size,
-      textsVersion: SERVER_TEXTS_VERSION,
-      boardTexts: room.boards[socketId],
-      roundId: room.roundId,
-      ...(joinRequestId === undefined ? {} : { joinRequestId }),
-    });
+    io.to(socketId).emit(
+      "join-accepted",
+      assignment(socketId, roomId, room, joinRequestId),
+    );
   }
 
   function updateReadiness(roomId: string, room: RoomState) {
@@ -65,7 +89,7 @@ export function registerGameSockets(
       room.ready.clear();
       for (const id of members) {
         room.marked[id] = Array<boolean>(room.size * room.size).fill(false);
-        room.boards[id] = createBoard(texts, room.size, [
+        room.boards[id] = createBoard([...room.texts], room.size, [
           ...previousBoards,
           ...Object.values(room.boards),
         ]);
@@ -82,25 +106,34 @@ export function registerGameSockets(
   }
 
   function getRoomInfo(roomId: string): RoomInfo {
-    return { roomId, size: rooms.get(roomId)?.size ?? null };
+    const room = rooms.get(roomId);
+    return {
+      roomId,
+      size: room?.size ?? null,
+      ...(room?.source === "marta" ? { source: room.source } : {}),
+    };
   }
 
   function broadcastRoomState(roomId: string) {
     for (const [socketId, watchedRoom] of roomWatchers) {
-      if (watchedRoom === roomId) {
+      if (watchedRoom === roomId)
         io.to(socketId).emit("room-info", getRoomInfo(roomId));
-      }
     }
     const room = rooms.get(roomId);
     if (!room) return;
     io.to(roomId).emit("room-state", {
       roomId,
       size: room.size,
+      source: room.source,
       players: Object.entries(room.usernames).map(([id, user]) => ({
         id,
         user,
+        markedTexts: room.boards[id].filter(
+          (_, index) => room.marked[id][index],
+        ),
+        ...(room.offline.has(id) ? { offline: true } : {}),
       })),
-      textsVersion: SERVER_TEXTS_VERSION,
+      textsVersion: room.textsVersion,
     });
   }
 
@@ -108,14 +141,14 @@ export function registerGameSockets(
     const room = rooms.get(roomId);
     if (!room || !(socketId in room.marked)) return;
     const user = room.usernames[socketId];
+    presence.cancel(room, socketId);
     delete room.marked[socketId];
     delete room.usernames[socketId];
     delete room.boards[socketId];
+    delete room.tokens[socketId];
     room.ready.delete(socketId);
     io.to(roomId).emit("user-left", { id: socketId, user, roomId });
-    if (Object.keys(room.marked).length === 0) {
-      rooms.delete(roomId);
-    }
+    if (Object.keys(room.marked).length === 0) rooms.delete(roomId);
     broadcastRoomState(roomId);
     updateReadiness(roomId, room);
   }
@@ -171,41 +204,41 @@ export function registerGameSockets(
       ({
         roomId,
         size,
+        source = "custom",
         user,
         textsVersion,
         joinRequestId,
       }: {
         roomId: string;
         size: 3 | 4 | 5;
+        source?: TextSource;
         user?: string;
         textsVersion?: string;
         joinRequestId?: string;
       }) => {
-        if (!textsVersion || textsVersion !== SERVER_TEXTS_VERSION) {
-          io.to(socket.id).emit("texts-version-mismatch", {
-            client: textsVersion ?? "missing",
-            server: SERVER_TEXTS_VERSION,
-          });
-          rejectJoin(
-            "texts-version-mismatch",
-            joinRequestId,
-            SERVER_TEXTS_VERSION,
-          );
+        const existing = rooms.get(roomId);
+        if (existing && existing.source !== source) {
+          rejectJoin("source-changed", joinRequestId, existing.textsVersion);
           return;
         }
-
-        const requestedSize = size;
-        const roomSize = rooms.get(roomId)?.size ?? requestedSize;
-        if (new Set(texts).size < roomSize * roomSize) {
+        const expectedVersion = existing?.textsVersion ?? poolVersion(source);
+        if (!textsVersion || textsVersion !== expectedVersion) {
+          io.to(socket.id).emit("texts-version-mismatch", {
+            client: textsVersion ?? "missing",
+            server: expectedVersion,
+          });
+          rejectJoin("texts-version-mismatch", joinRequestId, expectedVersion);
+          return;
+        }
+        const roomSize = existing?.size ?? size;
+        if (!availableSizes(source).includes(roomSize)) {
           rejectJoin("not-enough-texts", joinRequestId);
           return;
         }
 
         const userName = user ?? socket.id;
         const normalizedName = normalizePlayerName(userName);
-        const nameTaken = Object.entries(
-          rooms.get(roomId)?.usernames ?? {},
-        ).some(
+        const nameTaken = Object.entries(existing?.usernames ?? {}).some(
           ([id, name]) =>
             id !== socket.id && normalizePlayerName(name) === normalizedName,
         );
@@ -215,32 +248,42 @@ export function registerGameSockets(
         }
 
         socket.join(roomId);
-
-        let room = rooms.get(roomId);
+        let room = existing;
         if (!room) {
           room = {
-            size: requestedSize,
+            size,
+            source,
+            texts: resolvePool(source),
+            textsVersion: expectedVersion,
             marked: {},
             usernames: {},
             boards: {},
+            tokens: {},
+            offline: new Map(),
             roundId: randomUUID(),
             summary: null,
             ready: new Set(),
           };
           rooms.set(roomId, room);
         }
-
         room.marked[socket.id] = Array(room.size * room.size).fill(false);
         room.usernames[socket.id] = userName;
+        room.tokens[socket.id] = createSessionToken();
         room.boards[socket.id] = createBoard(
-          texts,
+          [...room.texts],
           room.size,
           Object.values(room.boards),
         );
-
         sendBoard(socket.id, roomId, room, joinRequestId);
         if (room.summary) {
-          io.to(socket.id).emit("round-ended", room.summary);
+          if (!room.summary.players.some((player) => player.id === socket.id)) {
+            room.summary.players.push({
+              id: socket.id,
+              user: room.usernames[socket.id],
+              markedCount: 0,
+            });
+          }
+          io.to(roomId).emit("round-ended", room.summary);
           updateReadiness(roomId, room);
         }
         io.to(roomId).emit("user-joined", {
@@ -252,10 +295,63 @@ export function registerGameSockets(
       },
     );
 
-    socket.on("leave-room", ({ roomId }: { roomId: string }) => {
-      socket.leave(roomId);
-      removeRoomPlayer(socket.id, roomId);
-    });
+    socket.on(
+      "resume-session",
+      (
+        { roomId, token }: { roomId: string; token: string },
+        reply: (result: ResumeResult) => void,
+      ) => {
+        const room = rooms.get(roomId);
+        const previousId =
+          room &&
+          Object.keys(room.tokens).find((id) => room.tokens[id] === token);
+        if (!room || previousId === undefined) {
+          reply({ ok: false, reason: "unknown-session" });
+          return;
+        }
+        if (previousId !== socket.id) {
+          const previous = io.sockets.sockets.get(previousId);
+          presence.cancel(room, previousId);
+          rekeyPlayer(room, previousId, socket.id);
+          if (previous) {
+            previous.leave(roomId);
+            previous.emit("session-replaced", { roomId });
+          }
+        }
+        socket.join(roomId);
+        reply({
+          ok: true,
+          board: {
+            ...assignment(socket.id, roomId, room),
+            selected: [...room.marked[socket.id]],
+          },
+          summary: room.summary,
+          readiness: room.summary
+            ? {
+                roomId,
+                roundId: room.roundId,
+                ready: [...room.ready],
+                members: Object.keys(room.usernames),
+              }
+            : null,
+        });
+        broadcastRoomState(roomId);
+        updateReadiness(roomId, room);
+      },
+    );
+
+    socket.on(
+      "leave-room",
+      ({ roomId, token }: { roomId: string; token?: string }) => {
+        socket.leave(roomId);
+        const room = rooms.get(roomId);
+        const seat =
+          token && room
+            ? Object.keys(room.tokens).find((id) => room.tokens[id] === token)
+            : undefined;
+        removeRoomPlayer(seat ?? socket.id, roomId);
+      },
+    );
 
     function applyMark({
       roomId,
@@ -270,18 +366,15 @@ export function registerGameSockets(
     }): boolean {
       const room = rooms.get(roomId);
       if (!room || roundId !== room.roundId) return false;
-
       const board = room.marked[socket.id];
       if (!board) return false;
       if (!Number.isInteger(index) || index < 0 || index >= board.length)
         return false;
       if (marked !== undefined && board[index] === marked) return true;
       if (room.summary) return false;
-
       board[index] = marked ?? !board[index];
-
       const text = room.boards[socket.id][index];
-
+      broadcastRoomState(roomId);
       socket.to(roomId).emit("mark", {
         roomId,
         roundId: room.roundId,
@@ -289,16 +382,12 @@ export function registerGameSockets(
         text,
         marked: board[index],
       });
-
       if (checkBingo(board, room.size)) {
         room.summary = {
           roomId,
           roundId: room.roundId,
           size: room.size,
-          winner: {
-            id: socket.id,
-            user: room.usernames[socket.id],
-          },
+          winner: { id: socket.id, user: room.usernames[socket.id] },
           players: [
             socket.id,
             ...Object.keys(room.usernames).filter((id) => id !== socket.id),
@@ -314,7 +403,6 @@ export function registerGameSockets(
       return true;
     }
 
-    // Keep legacy toggle clients working while the frontend is being deployed.
     socket.on("mark", (request) => {
       applyMark(request);
     });
@@ -350,10 +438,16 @@ export function registerGameSockets(
       },
     );
 
-    socket.on("disconnect", () => {
+    socket.on("disconnect", (reason) => {
       roomWatchers.delete(socket.id);
-      rooms.forEach((_room, key) => {
-        removeRoomPlayer(socket.id, key);
+      rooms.forEach((room, roomId) => {
+        if (!(socket.id in room.marked)) return;
+        if (resumeGraceMs > 0 && isRecoverableDisconnect(reason)) {
+          presence.markOffline(roomId, room, socket.id);
+          broadcastRoomState(roomId);
+        } else {
+          removeRoomPlayer(socket.id, roomId);
+        }
       });
     });
   });
