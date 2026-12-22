@@ -832,3 +832,39 @@ test("a lost connection resumes the same board and marks with a token", async (t
   assert.equal(result.board.selected?.[4], true);
   assert.equal(result.board.source, "custom");
 });
+
+test("an offline player does not block a replay during the resume grace period", async (t) => {
+  const connect = await startServer(t);
+  const first = await connect();
+  const second = await connect();
+  const third = await connect();
+  const roomId = "offline-replay";
+  const board = await join(first, roomId, "Ania");
+  await join(second, roomId, "Kuba");
+  const thirdBoard = await join(third, roomId, "Ola");
+  const ended = nextEvent(first, "round-ended");
+  for (const index of [0, 1, 2])
+    first.emit("mark", { roomId, roundId: board.roundId, index });
+  await ended;
+
+  first.emit("round-restart", { roomId, roundId: board.roundId });
+  await sync(first, roomId);
+  second.emit("round-restart", { roomId, roundId: board.roundId });
+  await sync(second, roomId);
+
+  const restarted = nextEvent(first, "join-accepted");
+  await dropConnection(third);
+  const newBoard = await restarted;
+  assert.notEqual(newBoard.roundId, board.roundId);
+
+  assert.ok(thirdBoard.sessionToken);
+  const returned = await connect();
+  const resumed = await returned.timeout(3000).emitWithAck("resume-session", {
+    roomId,
+    token: thirdBoard.sessionToken,
+  });
+  assert.equal(resumed.ok, true);
+  if (!resumed.ok) throw new Error("Resume failed");
+  assert.equal(resumed.board.roundId, newBoard.roundId);
+  assert.deepEqual(resumed.board.selected, Array<boolean>(9).fill(false));
+});
