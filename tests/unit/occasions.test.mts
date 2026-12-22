@@ -18,12 +18,13 @@ import { getAvailableBoardSizes } from "../../src/utils/boardSize.ts";
 const normalize = (text: string) =>
   text.normalize("NFKC").trim().toLocaleLowerCase("pl-PL");
 
-test("the catalog has exactly the five supported occasions and both sources", () => {
+test("the catalog has exactly the five supported occasions and all sources", () => {
   assert.deepEqual(
     [...OCCASION_IDS],
     ["christmas", "easter", "summer", "wedding", "new-year"],
   );
-  assert.deepEqual([...TEXT_SOURCES], ["preset", "custom"]);
+  // TODO(marta): Restore this assertion after removing the temporary source.
+  assert.deepEqual([...TEXT_SOURCES], ["preset", "custom", "marta"]);
   assert.deepEqual(Object.keys(OCCASIONS).sort(), [...OCCASION_IDS].sort());
   assert.deepEqual(Object.keys(PRESET_TEXTS).sort(), [...OCCASION_IDS].sort());
   for (const id of OCCASION_IDS) assert.equal(OCCASIONS[id].id, id);

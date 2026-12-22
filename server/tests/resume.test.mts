@@ -319,7 +319,7 @@ test("a new connection with the same token replaces the old one", async (t) => {
   assert.equal((await mark).user, "Ania");
 });
 
-test("a rematch waits for an offline player, then continues once the grace period ends", {
+test("an offline player does not block a rematch during the grace period", {
   timeout: 20000,
 }, async (t) => {
   const connect = await startServer(t, withGrace(900));
@@ -327,7 +327,7 @@ test("a rematch waits for an offline player, then continues once the grace perio
   const second = await connect();
   const roomId = "rematch-room";
   const board = await join(first, roomId, "Ania");
-  await join(second, roomId, "Kuba");
+  const secondBoard = await join(second, roomId, "Kuba");
   const ended = nextEvent(second, "round-ended");
   for (const index of [0, 1, 2]) {
     first.emit("mark", { roomId, roundId: board.roundId, index });
@@ -335,17 +335,19 @@ test("a rematch waits for an offline player, then continues once the grace perio
   const summary = await ended;
 
   await dropConnection(second);
-  const ready = nextEvent(
-    first,
-    "round-ready",
-    (state) => state.ready.length === 1,
-  );
+  const restarted = nextEvent(first, "join-accepted", () => true, 4000);
   first.emit("round-restart", { roomId, roundId: summary.roundId });
-  const waiting = await ready;
-  assert.equal(waiting.members.length, 2);
-
-  const restarted = await nextEvent(first, "join-accepted", () => true, 4000);
-  assert.notEqual(restarted.roundId, summary.roundId);
+  const newBoard = await restarted;
+  assert.notEqual(newBoard.roundId, summary.roundId);
+  const result = await resume(
+    await connect(),
+    roomId,
+    secondBoard.sessionToken ?? "",
+  );
+  assert.equal(result.ok, true);
+  if (!result.ok) throw new Error("Resume failed");
+  assert.equal(result.board.roundId, newBoard.roundId);
+  assert.deepEqual(result.board.selected, Array<boolean>(9).fill(false));
   assert.deepEqual((await sync(first, roomId)).size, 3);
 });
 

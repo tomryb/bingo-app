@@ -92,7 +92,7 @@ test("names are unique within a room and released when a player leaves", async (
   const state = nextEvent(first, "room-state");
   assert.equal((await join(first, roomId, "Tomasz")).roundId, board.roundId);
   assert.deepEqual((await state).players, [
-    { id: first.id, user: "Tomasz", offline: false },
+    { id: first.id, user: "Tomasz", offline: false, markedTexts: [] },
   ]);
   await join(second, "another-room", "Tomasz");
   second.emit("leave-room", { roomId: "another-room" });
@@ -220,7 +220,13 @@ test("invalid, foreign and stale marks cannot change a round or its final snapsh
 
   const lateSummary = nextEvent(outsider, "round-ended");
   await join(outsider, roomId, "Ola");
-  assert.deepEqual(await lateSummary, snapshot);
+  assert.deepEqual(await lateSummary, {
+    ...snapshot,
+    players: [
+      ...snapshot.players,
+      { id: outsider.id, user: "Ola", markedCount: 0 },
+    ],
+  });
 
   const restarted = nextEvent(first, "join-accepted");
   for (const client of [first, second, outsider]) {
@@ -294,7 +300,12 @@ test("disconnecting during play removes the player; reconnecting starts a clean 
   second.disconnect();
   assert.deepEqual(await left, { roomId, id: oldId, user: "Kuba" });
   assert.deepEqual((await remaining).players, [
-    { id: first.id, user: "Ania", offline: false },
+    {
+      id: first.id,
+      user: "Ania",
+      offline: false,
+      markedTexts: [board.boardTexts[0]],
+    },
   ]);
 
   const reconnected = await connect();
@@ -371,8 +382,8 @@ test("disconnects remove ready players and stop absent players blocking a replay
   const newcomer = await connect();
   await join(newcomer, roomId, "Iga");
   assert.deepEqual((await state).players, [
-    { id: second.id, user: "Kuba", offline: false },
-    { id: newcomer.id, user: "Iga", offline: false },
+    { id: second.id, user: "Kuba", offline: false, markedTexts: [] },
+    { id: newcomer.id, user: "Iga", offline: false, markedTexts: [] },
   ]);
   const mark = nextEvent(newcomer, "mark");
   second.emit("mark", { roomId, roundId: newBoard.roundId, index: 0 });
@@ -605,7 +616,7 @@ test("room and user normalization preserves version rejection and valid joins", 
   assert.equal(board.roomId, roomId);
   assert.equal(board.joinRequestId, "join-123");
   assert.deepEqual((await state).players, [
-    { id: client.id, user: "Ania", offline: false },
+    { id: client.id, user: "Ania", offline: false, markedTexts: [] },
   ]);
   assert.deepEqual(await sync(client, ` ${roomId} `), roomInfo(roomId, 3));
   client.emit("unwatch-room");
@@ -619,6 +630,11 @@ test("room and user normalization preserves version rejection and valid joins", 
   const boundaryState = nextEvent(client, "room-state");
   await join(client, boundaryRoom, boundaryUser);
   assert.deepEqual((await boundaryState).players, [
-    { id: client.id, user: boundaryUser, offline: false },
+    {
+      id: client.id,
+      user: boundaryUser,
+      offline: false,
+      markedTexts: [],
+    },
   ]);
 });

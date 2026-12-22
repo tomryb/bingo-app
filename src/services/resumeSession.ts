@@ -14,15 +14,13 @@ function isStoredSession(value: unknown): value is StoredSession {
   );
 }
 
-// The token lets a player return after a connection loss. It lives in
-// sessionStorage only, so it never outlives the tab.
 export function readStoredSession(): StoredSession | null {
   try {
-    const raw = sessionStorage.getItem(KEY);
+    const raw = localStorage.getItem(KEY);
     if (raw === null) return null;
     const value: unknown = JSON.parse(raw);
     if (isStoredSession(value)) return value;
-    sessionStorage.removeItem(KEY);
+    localStorage.removeItem(KEY);
   } catch (error) {
     console.warn("Could not read the bingo session", error);
   }
@@ -31,8 +29,8 @@ export function readStoredSession(): StoredSession | null {
 
 export function writeStoredSession(session: StoredSession | null) {
   try {
-    if (session) sessionStorage.setItem(KEY, JSON.stringify(session));
-    else sessionStorage.removeItem(KEY);
+    if (session) localStorage.setItem(KEY, JSON.stringify(session));
+    else localStorage.removeItem(KEY);
   } catch (error) {
     console.warn("Could not save the bingo session", error);
   }

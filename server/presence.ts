@@ -5,7 +5,8 @@ import type {
 } from "../src/types/socket";
 import type { RoomState } from "./roomState";
 
-export const DEFAULT_RESUME_GRACE_MS = 90_000;
+export const DEFAULT_RESUME_GRACE_MS = 12 * 60 * 60 * 1000;
+export const MAX_RESUME_GRACE_MS = 24 * 60 * 60 * 1000;
 
 // Disconnect reasons that may be a temporary network loss. Explicit
 // client disconnects are intentional and never get a grace period.

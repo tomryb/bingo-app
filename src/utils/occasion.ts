@@ -20,5 +20,8 @@ export function activeIcons(
 }
 
 export function sourceLabel(source: TextSource): string {
-  return source === "custom" ? UI.sourceCustom : UI.sourcePreset;
+  if (source === "custom") return UI.sourceCustom;
+  // TODO(marta): Remove this temporary source label branch.
+  if (source === "marta") return UI.sourceMarta;
+  return UI.sourcePreset;
 }

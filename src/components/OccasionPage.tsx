@@ -118,6 +118,15 @@ export default function OccasionPage({
           >
             <strong>{UI.sourceCustom}</strong>
           </button>
+          {/* TODO(marta): Remove this temporary source button. */}
+          <button
+            className="size-option"
+            type="button"
+            aria-pressed={source === "marta"}
+            onClick={() => onSourceChange("marta")}
+          >
+            <strong>{UI.sourceMarta}</strong>
+          </button>
         </fieldset>
         <p className="card-note">{UI.sourceCustomNote}</p>
         <button className="primary-button" type="submit">

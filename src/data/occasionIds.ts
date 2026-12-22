@@ -12,7 +12,12 @@ export const OCCASION_IDS: readonly OccasionId[] = [
   "new-year",
 ];
 
-export const TEXT_SOURCES: readonly TextSource[] = ["preset", "custom"];
+export const TEXT_SOURCES: readonly TextSource[] = [
+  "preset",
+  "custom",
+  // TODO(marta): Remove this temporary source after the one-off game.
+  "marta",
+];
 
 export const DEFAULT_SETTINGS: RoomSettings = {
   occasion: "christmas",

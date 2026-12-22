@@ -5,7 +5,8 @@ export type OccasionId =
   | "wedding"
   | "new-year";
 
-export type TextSource = "preset" | "custom";
+// TODO(marta): Remove the temporary "marta" variant after the one-off game.
+export type TextSource = "preset" | "custom" | "marta";
 
 export interface RoomSettings {
   occasion: OccasionId;

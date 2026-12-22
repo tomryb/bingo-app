@@ -14,6 +14,7 @@ import {
   writeStoredSession,
 } from "../services/resumeSession";
 import { playerMessage } from "../shared/playerMessage";
+import { normalizeRoomId } from "../shared/roomId";
 import { poolVersion } from "../shared/textPools";
 import { socket } from "../socket";
 import type {
@@ -214,6 +215,7 @@ export function useGameSession(
       attemptResume();
     };
     const onDisconnect = (reason: string) => {
+      const hadActiveBoard = activeBoard.current !== null;
       finishJoin();
       resumeRun.current += 1;
       resumeInFlight.current = false;
@@ -228,7 +230,7 @@ export function useGameSession(
         return;
       }
       reset();
-      toast.error(UI.disconnected);
+      if (hadActiveBoard) toast.error(UI.disconnected);
     };
     const onConnectError = () => {
       finishJoin();
@@ -369,14 +371,11 @@ export function useGameSession(
       reset();
       toast.error(UI.sessionReplaced);
     };
-    const leaveOnUnload = () => {
-      if (activeBoard.current) emitLeave(activeBoard.current.roomId);
-      rememberSession(null);
-    };
     // Mobile browsers may stop reconnecting while the page is in the background.
     const reconnectWhenVisible = () => {
-      if (document.visibilityState === "visible" && !socket.connected)
-        socket.connect();
+      if (document.visibilityState !== "visible") return;
+      if (socket.connected) attemptResume();
+      else socket.connect();
     };
     socket.on("connect", onConnect);
     socket.on("disconnect", onDisconnect);
@@ -389,8 +388,9 @@ export function useGameSession(
     socket.on("round-ready", onRoundReady);
     socket.on("mark", onMark);
     socket.on("session-replaced", onSessionReplaced);
-    window.addEventListener("beforeunload", leaveOnUnload);
     document.addEventListener("visibilitychange", reconnectWhenVisible);
+    window.addEventListener("pageshow", reconnectWhenVisible);
+    window.addEventListener("focus", reconnectWhenVisible);
     window.addEventListener("online", reconnectWhenVisible);
     return () => {
       socket.off("connect", onConnect);
@@ -404,8 +404,9 @@ export function useGameSession(
       socket.off("round-ready", onRoundReady);
       socket.off("mark", onMark);
       socket.off("session-replaced", onSessionReplaced);
-      window.removeEventListener("beforeunload", leaveOnUnload);
       document.removeEventListener("visibilitychange", reconnectWhenVisible);
+      window.removeEventListener("pageshow", reconnectWhenVisible);
+      window.removeEventListener("focus", reconnectWhenVisible);
       window.removeEventListener("online", reconnectWhenVisible);
     };
   }, [
@@ -415,18 +416,11 @@ export function useGameSession(
     signal,
     finishJoin,
     attemptResume,
-    rememberSession,
     emitLeave,
+    rememberSession,
   ]);
 
-  useEffect(
-    () => () => {
-      clearJoinTimer();
-      const roomId = activeBoard.current?.roomId ?? pendingJoin.current?.roomId;
-      if (roomId) emitLeave(roomId);
-    },
-    [clearJoinTimer, emitLeave],
-  );
+  useEffect(() => () => clearJoinTimer(), [clearJoinTimer]);
 
   function join(request: JoinRequest) {
     if (
@@ -439,7 +433,7 @@ export function useGameSession(
       return;
     const normalized = {
       ...request,
-      roomId: request.roomId.trim(),
+      roomId: normalizeRoomId(request.roomId),
       user: request.user.trim(),
       joinRequestId: crypto.randomUUID(),
     };

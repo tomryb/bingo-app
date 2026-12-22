@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
-import { toast } from "react-hot-toast";
-import { UI } from "../data/uiTexts";
+import { normalizeRoomId } from "../shared/roomId";
 import { socket } from "../socket";
 import type { RoomInfo } from "../types/bingo";
 
@@ -8,7 +7,7 @@ export function useRoomPreview(roomId: string, enabled: boolean) {
   const [info, setInfo] = useState<RoomInfo | null>(null);
   const [failedRoom, setFailedRoom] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const normalizedRoomId = roomId.trim();
+  const normalizedRoomId = normalizeRoomId(roomId);
   const [lookupRoomId, setLookupRoomId] = useState(normalizedRoomId);
 
   useEffect(() => {
@@ -45,7 +44,6 @@ export function useRoomPreview(roomId: string, enabled: boolean) {
           if (error) {
             setFailedRoom(lookupRoomId);
             setInfo(null);
-            toast.error(UI.lookupError);
             return;
           }
           onRoomInfo(next);

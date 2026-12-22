@@ -1,4 +1,4 @@
-const texts: string[] = [
+export const customTexts: string[] = [
   "Niewyjęte masło",
   "Za dużo jedzenia",
   "Posklejane pierogi",
@@ -12,12 +12,40 @@ const texts: string[] = [
   "Już nie ma takich dzieci",
   "Ptaszysko porwie",
   "W naszej rodzinie wszyscy szybko jedzą",
-  "Trzeba pójśc do piwnicy",
+  "Trzeba pójść do piwnicy",
   "Możecie robić co chcecie",
   "Radek Ty jesteś bardziej podobny do Rybaków z wyglądu bo z charakteru to Tomek bardziej a Tomek to cały Mysiur",
   "Kolacja i rozpakowanie prezentów w 15 minut",
   "Jedzmy powoli aby wigilia nie trwała 15 minut",
   "My idziemy na pasterkę a Wy naszykujecie stół na wieczór",
+  "W tym wieku to już nie można tyle pić",
+  "Nie śpię",
+  "Tu mi się coś takiego zrobiło w telefonie",
+  "Wybierz mi taki kawałek bez ości",
 ];
 
-export default texts;
+// TODO(marta): Remove this temporary pool after the one-off game.
+export const forMarta: string[] = [
+  "tekst 1",
+  "tekst 2",
+  "tekst 3",
+  "tekst 4",
+  "tekst 5",
+  "tekst 6",
+  "tekst 7",
+  "tekst 8",
+  "tekst 9",
+  "tekst 10",
+  "tekst 11",
+  "tekst 12",
+  "tekst 13",
+  "tekst 14",
+  "tekst 15",
+  "tekst 16",
+  "tekst 17",
+  "tekst 18",
+  "tekst 19",
+  "tekst 20",
+];
+
+export default customTexts;

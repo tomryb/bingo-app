@@ -1,6 +1,6 @@
 import { OCCASION_IDS, TEXT_SOURCES } from "../data/occasionIds.js";
 import { PRESET_TEXTS } from "../data/presets/index.js";
-import customTexts from "../data/texts.js";
+import customTexts, { forMarta } from "../data/texts.js";
 import type { BoardSize } from "../types/bingo.js";
 import type {
   OccasionId,
@@ -27,6 +27,8 @@ export function resolvePool({
   occasion,
   source,
 }: RoomSettings): readonly string[] {
+  // TODO(marta): Remove this branch with the temporary Marta source.
+  if (source === "marta") return forMarta;
   return source === "custom" ? customTexts : PRESET_TEXTS[occasion];
 }
 

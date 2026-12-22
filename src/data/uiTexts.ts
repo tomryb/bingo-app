@@ -1,5 +1,6 @@
 export const UI = {
   connecting: "Łączenie z serwerem…",
+  connected: "Połączeni",
   bingo: "BINGO!",
   joinTitle: "Dołącz do zabawy",
   joinIntro: "Jeden pokój, bliscy ludzie, różne plansze.",
@@ -78,8 +79,18 @@ export const UI = {
   sourceLabel: "Źródło haseł",
   sourcePreset: "Gotowe dla tej okazji",
   sourceCustom: "Własne",
+  // TODO(marta): Remove this temporary label after the one-off game.
+  sourceMarta: "Teksty Marty",
   sourceCustomNote:
     "Własne to zestaw przygotowany przez autora aplikacji; działa z każdą okazją.",
+  unmarkTitle: "Odznaczyć kafelek?",
+  confirmUnmark: (text: string) =>
+    `Czy na pewno chcesz odznaczyć „${text.length > 54 ? `${text.slice(0, 54)}…` : text}”?`,
+  keepMarked: "Zostaw zaznaczone",
+  unmarkTile: "Odznacz kafelek",
+  markedTiles: "Zaznaczone hasła",
+  noMarkedTiles: "Brak zaznaczonych haseł",
+  showPlayerTiles: (user: string) => `Pokaż zaznaczone hasła gracza ${user}`,
   samplesTitle: "Przykładowe hasła",
   customSamples: (count: number) =>
     `Zestaw autora aplikacji (${count} haseł). Hasła zobaczysz dopiero na planszy.`,

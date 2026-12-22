@@ -11,6 +11,7 @@ import { useNotificationFeedback } from "./hooks/useNotificationFeedback";
 import { useOccasionTheme } from "./hooks/useOccasionTheme";
 import { usePageLocation } from "./hooks/usePageLocation";
 import { useRoomPreview } from "./hooks/useRoomPreview";
+import { useScreenWakeLock } from "./hooks/useScreenWakeLock";
 import { availableSizes } from "./shared/textPools";
 import { getOccasion } from "./utils/occasion";
 
@@ -22,6 +23,7 @@ export default function App() {
     preferences.adoptSettings,
     feedback.signal,
   );
+  useScreenWakeLock(session.board !== null);
   const preview = useRoomPreview(
     preferences.roomId,
     session.connected && !session.board,

@@ -45,6 +45,13 @@ test("a lost mark acknowledgement can be retried without toggling the tile", asy
   await expect(tiles.nth(8)).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".board-count")).toHaveText("1 / 9");
   await tiles.nth(8).click();
+  await expect(
+    page.getByRole("dialog", { name: UI.unmarkTitle }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: UI.keepMarked }).click();
+  await expect(page.locator(".board-count")).toHaveText("1 / 9");
+  await tiles.nth(8).click();
+  await page.getByRole("button", { name: UI.unmarkTile }).click();
   await expect(page.locator(".board-count")).toHaveText("0 / 9");
 
   await page.evaluate(async () => {
@@ -153,6 +160,60 @@ test("preferences survive reload but not reopening a closed tab", async ({
   await expect(reopened.getByLabel(UI.roomLabel, { exact: true })).toHaveValue(
     "",
   );
+});
+
+test("the screen wake lock follows game visibility and lifecycle", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    let releaseCount = 0;
+    let requestCount = 0;
+    let activeSentinel: EventTarget | null = null;
+    Object.defineProperty(Navigator.prototype, "wakeLock", {
+      configurable: true,
+      value: {
+        request: async () => {
+          const sentinel = new EventTarget() as EventTarget & {
+            release: () => Promise<void>;
+          };
+          sentinel.release = async () => {
+            releaseCount += 1;
+            document.documentElement.dataset.wakeReleases =
+              String(releaseCount);
+            sentinel.dispatchEvent(new Event("release"));
+          };
+          activeSentinel = sentinel;
+          requestCount += 1;
+          document.documentElement.dataset.wakeRequests = String(requestCount);
+          return sentinel;
+        },
+      },
+    });
+    Object.defineProperty(window, "__releaseScreenWakeLock", {
+      configurable: true,
+      value: () => activeSentinel?.dispatchEvent(new Event("release")),
+    });
+  });
+  await openLobby(page);
+  await page.getByRole("button", { name: "3 × 3" }).click();
+  await page.getByLabel(UI.nameLabel).fill("Alex");
+  await page
+    .getByLabel(UI.roomLabel, { exact: true })
+    .fill(`wake-${crypto.randomUUID()}`);
+  await page.locator("form button[type=submit]").click();
+  await expect(page.locator("html")).toHaveAttribute("data-wake-requests", "1");
+
+  await page.evaluate(() => {
+    const release = (
+      window as unknown as { __releaseScreenWakeLock: () => void }
+    ).__releaseScreenWakeLock;
+    release();
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(page.locator("html")).toHaveAttribute("data-wake-requests", "2");
+
+  await page.getByRole("button", { name: UI.leave, exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-wake-releases", "1");
 });
 
 test("blocked preference reads do not stop a player joining", async ({
@@ -355,4 +416,46 @@ test("losing the connection returns to a usable lobby", async ({ page }) => {
     socket.connect();
   });
   await expect(page.locator("form button[type=submit]")).toBeEnabled();
+});
+
+test("lobby connection checks fail quietly without claiming an active loss", async ({
+  page,
+}) => {
+  await openLobby(page);
+  await expect(page.locator(".connection")).toContainText(UI.connected);
+  await page.evaluate(async () => {
+    const url = "/src/socket.ts";
+    const { socket }: typeof import("../../src/socket.ts") = await import(url);
+    let failed = false;
+    socket.emit = new Proxy(socket.emit, {
+      apply(target, receiver, args: unknown[]) {
+        if (args[0] === "watch-room" && !failed) {
+          failed = true;
+          const callback = args[args.length - 1];
+          args[args.length - 1] = () => {};
+          queueMicrotask(() => {
+            if (typeof callback === "function")
+              callback(new Error("Simulated acknowledgement timeout"));
+          });
+        }
+        return Reflect.apply(target, receiver, args);
+      },
+    });
+  });
+  await page
+    .getByLabel(UI.roomLabel, { exact: true })
+    .fill(`quiet-lookup-${crypto.randomUUID()}`);
+  await expect(page.getByText(UI.lookupFailed, { exact: true })).toBeVisible({
+    timeout: 7000,
+  });
+  await expect(page.getByText(UI.lookupError, { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: UI.retry, exact: true }).click();
+  await expect(page.getByText(UI.newRoom, { exact: true })).toBeVisible();
+
+  await page.evaluate(async () => {
+    const url = "/src/socket.ts";
+    const { socket }: typeof import("../../src/socket.ts") = await import(url);
+    socket.disconnect();
+  });
+  await expect(page.getByText(UI.disconnected, { exact: true })).toHaveCount(0);
 });

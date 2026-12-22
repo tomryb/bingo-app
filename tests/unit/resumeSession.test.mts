@@ -16,19 +16,16 @@ function fakeStorage(initial: Record<string, string> = {}) {
 }
 
 function withStorage<T>(storage: unknown, run: () => T): T {
-  const original = Object.getOwnPropertyDescriptor(
-    globalThis,
-    "sessionStorage",
-  );
-  Object.defineProperty(globalThis, "sessionStorage", {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", {
     value: storage,
     configurable: true,
   });
   try {
     return run();
   } finally {
-    if (original) Object.defineProperty(globalThis, "sessionStorage", original);
-    else Reflect.deleteProperty(globalThis, "sessionStorage");
+    if (original) Object.defineProperty(globalThis, "localStorage", original);
+    else Reflect.deleteProperty(globalThis, "localStorage");
   }
 }
 

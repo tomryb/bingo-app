@@ -16,6 +16,16 @@
   gap: 1.5rem;
   align-items: start;
 }
+.offline-banner {
+  margin-bottom: 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--accent);
+  border-radius: 0.75rem;
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+.player-entry.is-offline {
+  opacity: 0.65;
+}
 .board-panel {
   background: var(--panel-background);
   border: 1px solid var(--panel-border);
@@ -124,6 +134,54 @@
   margin-bottom: 1.125rem;
   font-weight: 700;
 }
+.confirm-dialog {
+  position: fixed;
+  inset: 50% auto auto 50%;
+  margin: 0;
+  transform: translate(-50%, -50%);
+  width: min(26rem, calc(100vw - 2rem));
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+  border-radius: 1rem;
+  padding: 1.5rem;
+  background: var(--panel-background);
+  color: var(--page-text);
+  box-shadow: 0 1.5rem 4rem
+    color-mix(in srgb, var(--page-text) 45%, transparent);
+  text-align: center;
+}
+.confirm-dialog::backdrop {
+  background: color-mix(in srgb, var(--page-bg) 72%, transparent);
+  backdrop-filter: blur(3px);
+}
+.confirm-dialog-icon {
+  display: block;
+  margin-bottom: 0.625rem;
+  font-size: 2rem;
+}
+.confirm-dialog h2 {
+  margin: 0;
+  font:
+    1.375rem Georgia,
+    serif;
+}
+.confirm-dialog p {
+  margin: 0.75rem 0 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.confirm-dialog-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+}
+.confirm-dialog-actions .primary-button {
+  min-height: 2.75rem;
+  margin-top: 0;
+  padding: 0.625rem 1rem;
+}
 .sidebar-card {
   background: var(--panel-background);
   border: 1px solid var(--panel-border);
@@ -144,9 +202,55 @@
   margin: 0;
 }
 .player-chip {
+  display: flex;
+  align-items: center;
+  width: 100%;
   gap: 0.625rem;
   font-size: 0.8125rem;
   overflow-wrap: anywhere;
+  cursor: pointer;
+  list-style: none;
+}
+.player-chip::-webkit-details-marker {
+  display: none;
+}
+.player-name {
+  flex: 1;
+  min-width: 0;
+}
+.player-chevron {
+  flex-shrink: 0;
+  color: var(--gold);
+  font-size: 1rem;
+  transition: transform 0.18s;
+}
+.player-entry details[open] .player-chevron {
+  transform: rotate(180deg);
+}
+.player-marks {
+  margin: 0.625rem 0 0 2.6875rem;
+  padding: 0.625rem 0.75rem;
+  border-left: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
+}
+.player-marks-label {
+  display: block;
+  margin-bottom: 0.375rem;
+  color: var(--gold);
+  font-size: 0.6875rem;
+  font-weight: 700;
+}
+.player-marks ul {
+  display: grid;
+  gap: 0.375rem;
+  margin: 0;
+  padding-left: 1rem;
+  color: var(--muted);
+  font-size: 0.6875rem;
+  line-height: 1.45;
+}
+.player-marks p {
+  font-size: 0.6875rem;
+  line-height: 1.45;
 }
 .player-avatar {
   position: relative;

@@ -6,16 +6,17 @@ Prosta multiplayerowa gra w Bingo na różne **okazje** — Boże Narodzenie, Wi
 
 Otwórz [Bingo](https://holiday-bingo-app.netlify.app/), wybierz okazję i źródło haseł (gotowe dla okazji albo własne), a potem wpisz nazwę gracza (imię lub pseudonim) i nazwę pokoju. Pozostali gracze otwierają tę samą aplikację (najlepiej z linku do pokoju) i wpisują dokładnie tę samą nazwę pokoju oraz własne, różne nazwy graczy; przy dołączeniu do istniejącego pokoju obowiązują jego okazja i hasła. Przycisk „Kopiuj nazwę pokoju” ułatwia przekazanie nazwy rodzinie.
 
-Pokoje nie mają haseł ani kontroli dostępu — nazwa pokoju nie jest zabezpieczeniem. Odświeżenie strony lub wyjście oznacza ponowne dołączenie i nową planszę. Krótka utrata połączenia (blokada ekranu, zmiana sieci, do 90 s) nie wyrzuca z gry: plansza i zaznaczenia wracają po odzyskaniu połączenia. Restart backendu usuwa wszystkie pokoje.
+Pokoje nie mają haseł ani kontroli dostępu — nazwa pokoju nie jest zabezpieczeniem. Odświeżenie strony lub utrata połączenia przez maksymalnie 12 godzin przywraca tę samą sesję, planszę i zaznaczenia. Jawne wyjście usuwa sesję. Restart backendu usuwa wszystkie pokoje.
 
 ## Funkcje
 
 - **Okazje i motywy:** pięć kompletnych wariantów (wygląd, ikony, teksty interfejsu, instrukcja, podsumowania, tytuł karty). Ikona karty jest jedna dla wszystkich okazji — plansza bingo (`public/favicon.svg`). Wybór jest na osobnym ekranie przed lobby, gdzie można też wpisać imię gracza; „Zmień okazję” wraca do niego bez utraty imienia i nazwy pokoju.
-- **Źródło haseł:** „Gotowe dla tej okazji” (min. 30 haseł na okazję w `src/data/presets/`) albo „Własne” — zestaw autora z `src/data/texts.ts`, działający z każdym motywem.
+- **Źródło haseł:** „Gotowe dla tej okazji” (min. 30 haseł na okazję w `src/data/presets/`), „Własne” — zestaw autora z `src/data/texts.ts` działający z każdym motywem — albo tymczasowa pula „Teksty Marty”.
 - Pokój ma jedną okazję i jedno źródło haseł, ustalane przez pierwszego gracza. Lobby pokazuje ustawienia istniejącego pokoju na żywo i blokuje ich zmianę; serwer odrzuca niezgodny wybór i podaje ustawienia pokoju.
 - Indywidualne plansze **3x3**, **4x4** i **5x5**; dostępne rozmiary zależą od puli (9 / 16 / 25 unikalnych haseł). Gotowe pule obsługują wszystkie trzy.
-- **Wznawianie sesji:** po utracie połączenia gracz ma 90 s na powrót. Pozostali widzą „brak połączenia”, po 30 s i 60 s dostają ostrzeżenie (toast, dźwięk i wibracja jak przy BINGO, jeśli włączone), a po 90 s gracz jest usuwany. Czas konfiguruje `RESUME_GRACE_MS`.
+- **Wznawianie sesji:** domyślnie po utracie połączenia miejsce jest zachowane przez 12 godzin. Pozostali widzą „brak połączenia”, a po 1/3 i 2/3 karencji dostają ostrzeżenie. Czas konfiguruje `RESUME_GRACE_MS` (maks. 24 godziny).
 - Zaznaczanie pól oraz informowanie innych graczy o zaznaczeniach
+- Odznaczenie pola wymaga potwierdzenia w stylowanym oknie. Lista graczy ma rozwijane szczegóły z aktualnie zaznaczonymi hasłami, skróconymi do 54 znaków.
 - Serwer potwierdza pełny stan własnej planszy po ruchu. Podczas oczekiwania kolejne kliknięcia są zablokowane; po timeout można ponowić potwierdzenie bez ponownego przełączania pola ani podwójnego powiadomienia innych.
 - Automatyczne wykrywanie zwycięstwa przez serwer, lokalne podświetlenie zwycięskiej linii i wspólne podsumowanie.
 - Żyjąca lista graczy w pokoju (dołączanie/wyjście i utrata połączenia aktualizowane na bieżąco); gracz bez połączenia jest wyszarzony, ma przerywane obramowanie awatara, znaczek 📵 i dopisek „(brak połączenia)” — stan nie opiera się na samym kolorze.
@@ -50,7 +51,7 @@ Komponenty renderują te dane, a `src/shared/` i `src/utils/` zawierają logikę
 - `src/components/` — osobne widoki wyboru okazji, lobby, gry, podsumowania i ustawień sygnałów
 - `src/hooks/` — sesja Socket.IO i wznawianie, podgląd pokoju, preferencje, motyw okazji, adres widoku i sterowanie sygnałami
 - `src/services/notificationFeedback.ts` — Web Audio i opcjonalne wibracje, bez systemowego push
-- `src/services/resumeSession.ts` — token wznawiania sesji w `sessionStorage`
+- `src/services/resumeSession.ts` — token wznawiania sesji w `localStorage`
 - `src/index.css` — importy zwykłego CSS z `src/styles/`: baza, wspólne elementy, layout, lobby, gra, podsumowanie, powiadomienia i motywy z `src/styles/themes/`; bez Tailwinda
 - `src/shared/limits.ts` — wspólne limity długości imienia, pokoju i tokenu dla formularza i backendu
 - `server/index.ts` — uruchomienie serwera; logika gry (`gameSocket.ts`), stan pokoju (`roomState.ts`), obecność i karencja (`presence.ts`) oraz walidacja żądań są w osobnych modułach backendu
@@ -63,14 +64,14 @@ Komponenty renderują te dane, a `src/shared/` i `src/utils/` zawierają logikę
 - W grze adres zawiera okazję i nazwę pokoju (`/easter/wigilia`), a w podsumowaniu `/easter/wigilia/podsumowanie`, bez `#`. Znaki specjalne są kodowane w URL. Adres opisuje widok, nie przywraca sesji po odświeżeniu; starsze linki bez okazji (`/wigilia`) nadal otwierają pokój. Reguła SPA w `netlify.toml` kieruje ścieżki bez istniejącego pliku do `index.html`, aby bezpośrednie otwarcie lub odświeżenie nie kończyło się błędem 404.
 - W podsumowaniu zwycięzca jest pierwszy u każdego i widać liczbę zaznaczeń poszczególnych graczy.
 - Podsumowanie wybiera jeden z 10 żartobliwych tekstów okazji pokoju z nazwami pozostałych graczy (dokładnie takimi, jakie wpisano w grze). Tekst jest wspólny i stały dla danej rundy; gra solo ma osobny komunikat.
-- „Zagrajmy ponownie” oznacza gotowość. Gdy wszyscy obecni ją potwierdzą, serwer losuje nowe plansze z tej samej puli, zeruje zaznaczenia i przenosi wszystkich do widoku pokoju. Gracz bez połączenia (w trakcie 90 s karencji) nadal się liczy; po jej upływie przestaje blokować rewanż.
+- „Zagrajmy ponownie” oznacza gotowość. Gdy wszyscy obecni i połączeni ją potwierdzą, serwer losuje nowe plansze z tej samej puli, zeruje zaznaczenia i przenosi wszystkich do widoku pokoju. Gracz tymczasowo bez połączenia nie blokuje rewanżu; po powrocie otrzymuje nową planszę tej rundy.
 - Osoba dołączająca po finale widzi podsumowanie i może potwierdzić gotowość. Wyjście lub rozłączenie usuwa ją z oczekujących na rewanż.
-- Jawne wyjście („Wyjdź”, zamknięcie karty) usuwa planszę i zaznaczenia od razu. Utrata połączenia (zerwana sieć, blokada ekranu) rozpoczyna 90-sekundową karencję: miejsce, plansza, zaznaczenia, imię i gotowość są zachowane, a pozostali widzą „brak połączenia”. Po 30 s i 60 s dostają ostrzeżenie z sygnałem jak przy BINGO, a po 90 s gracz jest usuwany jak po wyjściu. Powrót w tym czasie przywraca planszę, zaznaczenia i widok (także podsumowanie po finale); gracz bez połączenia nie może zaznaczać ani wygrać. Wyniki już zakończonej rundy pozostają w podsumowaniu jako zapis finału. Po wyjściu ostatniej osoby (lub po upływie jej karencji) pokój jest usuwany.
+- Jawne wyjście („Wyjdź”) usuwa planszę i zaznaczenia od razu. Zamknięcie karty lub utrata połączenia rozpoczyna karencję: miejsce, plansza, zaznaczenia, imię i gotowość są zachowane przez domyślnie 12 godzin. Powrót w tym czasie przywraca planszę i widok, także podsumowanie po finale. Wyniki zakończonej rundy pozostają w podsumowaniu. Po upływie karencji lub po wyjściu ostatniej osoby pokój jest usuwany.
 - Lista graczy rozpoznaje osoby po ID połączenia (po wznowieniu sesji dostaje ono nowy identyfikator, a kolejność graczy zostaje). Imię musi być unikalne wśród obecnych graczy w danym pokoju, także w trakcie karencji (bez rozróżniania wielkości liter i skrajnych spacji). Zajęte imię powoduje odmowę dołączenia z sugestią dopisania liczby. Wyjście lub usunięcie po karencji zwalnia imię; w innym pokoju można używać tego samego imienia.
 - Dołączanie ma limit 8 sekund. Brak potwierdzenia odblokowuje formularz; spóźnione odpowiedzi poprzedniej próby nie zastępują nowej sesji.
 - Imię, pokój, rozmiar, okazja i źródło haseł są zapisywane w `sessionStorage` danej karty, nie w `localStorage`. Odświeżenie zachowuje preferencje (także wybór okazji); zwykła nowa karta zaczyna od ekranu wyboru okazji z pustym imieniem i pokojem. Przywracanie sesji lub duplikowanie karty przez przeglądarkę może zachować dane. Stare wpisy w `localStorage` nie są odczytywane. Nieprawidłowy zapisany wybór okazji jest usuwany z informacją, a nie zastępowany po cichu.
 - Otwarcie adresu pokoju lub jego podsumowania uzupełnia nazwę pokoju w formularzu, pomija ekran wyboru okazji i nie dołącza automatycznie; adres wraca do strony głównej. Okazja z adresu (`/easter/pokój`) wybiera motyw lobby, ale ustawienia istniejącego pokoju mają pierwszeństwo — po dołączeniu adres jest dopasowany do okazji pokoju. Przycisk kopiowania kopiuje pełny adres pokoju z okazją.
-- Token wznawiania sesji jest w `sessionStorage` karty i jest usuwany przy jawnym wyjściu i zamknięciu karty. Gdy przeglądarka (zwłaszcza mobilna) zamknie kartę bez sygnału, powrót w ciągu 90 s przywraca grę.
+- Token wznawiania sesji jest w `localStorage` i jest usuwany przy jawnym wyjściu. Zamknięcie i ponowne otwarcie aplikacji może więc przywrócić sesję do czasu wygaśnięcia miejsca na serwerze.
 - Niedostępny `sessionStorage` nie blokuje gry: preferencje pozostają w pamięci React, a interfejs informuje o braku zapisu.
 - Zmiana widoku przenosi fokus na jego nagłówek.
 
@@ -191,7 +192,7 @@ Uwaga: wszystko co zaczyna się od `VITE_` trafia do bundla i jest publiczne —
 ### Backend
 
 - `PORT` — port nasłuchiwania serwera (na Render ustawiany automatycznie; lokalnie fallback `3001`).
-- `RESUME_GRACE_MS` — czas w milisekundach, przez który gracz po utracie połączenia może wrócić do gry (domyślnie `90000`; `0` wyłącza wznawianie sesji). Ostrzeżenia dla pozostałych graczy przychodzą po 1/3 i 2/3 tego czasu.
+- `RESUME_GRACE_MS` — czas w milisekundach, przez który gracz po utracie połączenia może wrócić do gry (domyślnie `43200000`, maks. `86400000`; `0` wyłącza wznawianie sesji). Ostrzeżenia dla pozostałych graczy przychodzą po 1/3 i 2/3 tego czasu.
 
 Backend nie wczytuje automatycznie `server/.env`. Ustaw `PORT` i opcjonalnie `RESUME_GRACE_MS` w środowisku procesu, np. `$env:PORT="3001"` w PowerShell, lub w panelu hostingu.
 
@@ -261,7 +262,7 @@ Wibracje wymagają obsługi `navigator.vibrate` — Safari na iPhonie ich nie ob
 Nie są to powiadomienia systemowe/push: sygnały działają wyłącznie w widocznej stronie.
 Po zawieszeniu dźwięku przez system może być potrzebne jego ponowne włączenie przyciskiem; aplikacja pokaże błąd.
 Po przejściu do tła lub zablokowaniu telefonu przeglądarka może zawiesić połączenie.
-Powrót w ciągu 90 s (`RESUME_GRACE_MS`) przywraca grę z tą samą planszą i zaznaczeniami; po tym czasie lub po restarcie backendu trzeba dołączyć ponownie.
+Powrót w czasie `RESUME_GRACE_MS` przywraca grę z tą samą planszą i zaznaczeniami; po tym czasie lub po restarcie backendu trzeba dołączyć ponownie.
 
 ## Uruchomienie lokalne
 

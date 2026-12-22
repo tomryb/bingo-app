@@ -3,6 +3,7 @@ import {
   MAX_ROOM_NAME_LENGTH,
   MAX_SESSION_TOKEN_LENGTH,
 } from "../src/shared/limits";
+import { normalizeRoomId } from "../src/shared/roomId";
 import { isOccasionId, isTextSource } from "../src/shared/textPools";
 import type { BoardSize } from "../src/types/bingo";
 
@@ -52,8 +53,9 @@ export function validateSocketRequest(
   }
   const [request, reply] = args;
   if (!isRecord(request)) return invalid;
-  const roomId = normalizedString(request.roomId, MAX_ROOM_NAME_LENGTH);
-  if (!roomId) return invalid;
+  if (typeof request.roomId !== "string") return invalid;
+  const roomId = normalizeRoomId(request.roomId);
+  if (!roomId || roomId.length > MAX_ROOM_NAME_LENGTH) return invalid;
   const needsReply =
     event === "watch-room" ||
     event === "set-mark" ||

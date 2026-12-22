@@ -10,6 +10,7 @@ export interface PlayerIdentity {
 export interface RoomPlayer extends PlayerIdentity {
   /** True while the player is within the reconnect grace period. */
   offline: boolean;
+  markedTexts: string[];
 }
 
 export interface RoundSummary extends RoomSettings {

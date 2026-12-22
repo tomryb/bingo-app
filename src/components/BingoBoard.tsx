@@ -29,12 +29,18 @@ export default function BingoBoard({
   const active = useRef(true);
   const [waiting, setWaiting] = useState(false);
   const [retrying, setRetrying] = useState(false);
+  const [unmarkIndex, setUnmarkIndex] = useState<number | null>(null);
+  const unmarkDialog = useRef<HTMLDialogElement | null>(null);
   useEffect(() => {
     active.current = true;
     return () => {
       active.current = false;
     };
   }, []);
+  useEffect(() => {
+    if (unmarkIndex !== null) unmarkDialog.current?.showModal();
+    else unmarkDialog.current?.close();
+  }, [unmarkIndex]);
 
   function sendMark(request: SetMarkRequest) {
     setRetrying(false);
@@ -65,6 +71,15 @@ export default function BingoBoard({
 
   function toggle(index: number) {
     if (pending.current) return;
+    if (selected[index]) {
+      setUnmarkIndex(index);
+      return;
+    }
+    applyToggle(index);
+  }
+
+  function applyToggle(index: number) {
+    if (pending.current) return;
     const copy = [...selected];
     copy[index] = !copy[index];
     setSelected(copy);
@@ -77,6 +92,16 @@ export default function BingoBoard({
     pending.current = request;
     setWaiting(true);
     sendMark(request);
+  }
+
+  function cancelUnmark() {
+    setUnmarkIndex(null);
+  }
+
+  function confirmUnmark() {
+    const index = unmarkIndex;
+    setUnmarkIndex(null);
+    if (index !== null) applyToggle(index);
   }
 
   return (
@@ -133,6 +158,42 @@ export default function BingoBoard({
         ))}
       </div>
       <p className="board-hint">{UI.boardHint}</p>
+      <dialog
+        ref={unmarkDialog}
+        className="confirm-dialog"
+        aria-labelledby="unmark-title"
+        aria-describedby="unmark-description"
+        onCancel={(event) => {
+          event.preventDefault();
+          cancelUnmark();
+        }}
+      >
+        <span className="confirm-dialog-icon" aria-hidden="true">
+          {ICONS.bell}
+        </span>
+        <h2 id="unmark-title">{UI.unmarkTitle}</h2>
+        <p id="unmark-description">
+          {UI.confirmUnmark(
+            unmarkIndex === null ? "" : boardTexts[unmarkIndex],
+          )}
+        </p>
+        <div className="confirm-dialog-actions">
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={cancelUnmark}
+          >
+            {UI.keepMarked}
+          </button>
+          <button
+            type="button"
+            className="primary-button"
+            onClick={confirmUnmark}
+          >
+            {UI.unmarkTile}
+          </button>
+        </div>
+      </dialog>
     </section>
   );
 }
