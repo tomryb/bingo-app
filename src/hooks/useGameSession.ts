@@ -320,6 +320,18 @@ export function useGameSession(
       );
       signal("mark");
     };
+    const onUserJoined = (event: PlayerIdentity & { roomId: string }) => {
+      if (
+        event.roomId !== activeBoard.current?.roomId ||
+        event.id === socket.id
+      )
+        return;
+      toast.success(playerMessage(event.user, "join"), { icon: ICONS.wave });
+    };
+    const onUserLeft = (event: PlayerIdentity & { roomId: string }) => {
+      if (event.roomId !== activeBoard.current?.roomId) return;
+      toast(playerMessage(event.user, "leave"), { icon: ICONS.wave });
+    };
     const onSessionReplaced = (notice: { roomId: string }) => {
       if (notice.roomId !== activeBoard.current?.roomId) return;
       reset();
@@ -341,6 +353,8 @@ export function useGameSession(
     socket.on("round-ended", onRoundEnded);
     socket.on("round-ready", onRoundReady);
     socket.on("mark", onMark);
+    socket.on("user-joined", onUserJoined);
+    socket.on("user-left", onUserLeft);
     socket.on("session-replaced", onSessionReplaced);
     document.addEventListener("visibilitychange", reconnectWhenVisible);
     window.addEventListener("pageshow", reconnectWhenVisible);
@@ -357,6 +371,8 @@ export function useGameSession(
       socket.off("round-ended", onRoundEnded);
       socket.off("round-ready", onRoundReady);
       socket.off("mark", onMark);
+      socket.off("user-joined", onUserJoined);
+      socket.off("user-left", onUserLeft);
       socket.off("session-replaced", onSessionReplaced);
       document.removeEventListener("visibilitychange", reconnectWhenVisible);
       window.removeEventListener("pageshow", reconnectWhenVisible);
