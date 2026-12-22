@@ -82,7 +82,11 @@ export function registerGameSockets(
   function updateReadiness(roomId: string, room: RoomState) {
     if (!room.summary) return;
     const members = Object.keys(room.usernames);
-    if (members.length > 0 && members.every((id) => room.ready.has(id))) {
+    const connectedMembers = members.filter((id) => !room.offline.has(id));
+    if (
+      connectedMembers.length > 0 &&
+      connectedMembers.every((id) => room.ready.has(id))
+    ) {
       const previousBoards = Object.values(room.boards);
       room.roundId = randomUUID();
       room.summary = null;
@@ -99,8 +103,8 @@ export function registerGameSockets(
       io.to(roomId).emit("round-ready", {
         roomId,
         roundId: room.roundId,
-        ready: [...room.ready],
-        members,
+        ready: [...room.ready].filter((id) => connectedMembers.includes(id)),
+        members: connectedMembers,
       });
     }
   }
@@ -330,8 +334,10 @@ export function registerGameSockets(
             ? {
                 roomId,
                 roundId: room.roundId,
-                ready: [...room.ready],
-                members: Object.keys(room.usernames),
+                ready: [...room.ready].filter((id) => !room.offline.has(id)),
+                members: Object.keys(room.usernames).filter(
+                  (id) => !room.offline.has(id),
+                ),
               }
             : null,
         });
@@ -445,6 +451,7 @@ export function registerGameSockets(
         if (resumeGraceMs > 0 && isRecoverableDisconnect(reason)) {
           presence.markOffline(roomId, room, socket.id);
           broadcastRoomState(roomId);
+          updateReadiness(roomId, room);
         } else {
           removeRoomPlayer(socket.id, roomId);
         }

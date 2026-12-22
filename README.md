@@ -6,12 +6,14 @@ Prosta multiplayerowa gra w **świąteczne (bożonarodzeniowe)** Bingo — gracz
 
 Otwórz [Świąteczne Bingo](https://holiday-bingo-app.netlify.app/), wpisz nazwę gracza (imię lub pseudonim) i nazwę pokoju. Pozostali gracze otwierają tę samą aplikację i wpisują tę samą nazwę pokoju bez względu na wielkość liter oraz własne, różne nazwy graczy. Przycisk „Kopiuj nazwę pokoju” ułatwia przekazanie nazwy rodzinie.
 
-Pokoje nie mają haseł ani kontroli dostępu — nazwa pokoju nie jest zabezpieczeniem. Odświeżenie strony lub utrata połączenia przez maksymalnie godzinę przywraca tę samą sesję, planszę i zaznaczenia. Restart backendu usuwa wszystkie pokoje.
+Pokoje nie mają haseł ani kontroli dostępu — nazwa pokoju nie jest zabezpieczeniem. Odświeżenie strony lub utrata połączenia przez maksymalnie 12 godzin przywraca tę samą sesję, planszę i zaznaczenia. Restart backendu usuwa wszystkie pokoje.
 
 ## Funkcje
 
 - Indywidualne plansze z osobnymi pulami haseł (`src/data/texts.ts`). Dostępne rozmiary zależą od liczby unikalnych haseł w wybranej puli.
 - Zaznaczanie pól oraz informowanie innych graczy o zaznaczeniach
+- Odznaczenie zaznaczonego kafelka wymaga potwierdzenia w stylowanym oknie; przypadkowe tapnięcie nie zmienia planszy bez zgody.
+- Lista graczy ma rozwijane szczegóły z aktualnie zaznaczonymi hasłami, skróconymi do 54 znaków.
 - Serwer potwierdza pełny stan własnej planszy po ruchu. Podczas oczekiwania kolejne kliknięcia są zablokowane; po timeout można ponowić potwierdzenie bez ponownego przełączania pola ani podwójnego powiadomienia innych.
 - Automatyczne wykrywanie zwycięstwa przez serwer, lokalne podświetlenie zwycięskiej linii i wspólne podsumowanie.
 - Żyjąca lista graczy w pokoju (dołączanie/wyjście aktualizowane na bieżąco)
@@ -58,7 +60,7 @@ Komponenty renderują te dane, a `src/shared/` i `src/utils/` zawierają logikę
 - Podsumowanie wybiera jeden z 10 żartobliwych świątecznych tekstów z nazwami pozostałych graczy (dokładnie takimi, jakie wpisano w grze). Tekst jest wspólny i stały dla danej rundy; gra solo ma osobny komunikat.
 - „Zagrajmy ponownie” oznacza gotowość. Gdy wszyscy obecni ją potwierdzą, serwer losuje nowe plansze, zeruje zaznaczenia i przenosi wszystkich do widoku pokoju.
 - Osoba dołączająca po finale widzi podsumowanie i może potwierdzić gotowość. Wyjście lub rozłączenie usuwa ją z oczekujących na rewanż.
-- Jawne wyjście usuwa planszę i zaznaczenia tej osoby. Po przejściowym rozłączeniu serwer przechowuje miejsce przez 30 minut; powrót odtwarza tę samą planszę i zaznaczenia. Restart backendu nadal usuwa stan z pamięci. Po wyjściu ostatniej osoby pokój jest usuwany.
+- Jawne wyjście usuwa planszę i zaznaczenia tej osoby. Po przejściowym rozłączeniu serwer domyślnie przechowuje miejsce przez 12 godzin; powrót odtwarza tę samą planszę i zaznaczenia. Konfigurację można skrócić, a maksymalny dozwolony czas to 24 godziny. Restart backendu nadal usuwa stan z pamięci. Po wyjściu ostatniej osoby pokój jest usuwany.
 - Lista graczy rozpoznaje osoby po ID połączenia. Imię musi być unikalne wśród obecnych graczy w danym pokoju (bez rozróżniania wielkości liter i skrajnych spacji). Zajęte imię powoduje odmowę dołączenia z sugestią dopisania liczby. Wyjście lub wykryte rozłączenie zwalnia imię; w innym pokoju można używać tego samego imienia.
 - Dołączanie ma limit 8 sekund. Brak potwierdzenia odblokowuje formularz; spóźnione odpowiedzi poprzedniej próby nie zastępują nowej sesji.
 - Imię, pokój, rozmiar i pula są zapisywane w `sessionStorage` danej karty. Token odzyskiwania sesji trafia do `localStorage`, dzięki czemu zamknięcie i ponowne otwarcie aplikacji może przywrócić to samo miejsce, planszę i zaznaczenia do czasu wygaśnięcia sesji na serwerze.
@@ -77,11 +79,11 @@ Komponenty renderują te dane, a `src/shared/` i `src/utils/` zawierają logikę
 - `npm run verify:fix` — Biome z bezpiecznymi poprawkami, następnie typecheck frontendu i backendu. Niepowodzenie pierwszego kroku zatrzymuje drugi.
 - Wszystkie komendy Biome oraz pre-commit używają `--error-on-warnings`; pozostałe błędy i ostrzeżenia kończą kontrolę niepowodzeniem.
 - `npm run typecheck` — TypeScript: frontend, backend oraz testy `.mts` przez `tsconfig.tests.json`.
-- `npm test` — 36 testów jednostkowych/integracyjnych, kolejno frontend/narzędzia i backend; wymagają zależności obu pakietów. Bez uruchamiania przeglądarki.
+- `npm test` — 37 testów jednostkowych/integracyjnych, kolejno frontend/narzędzia i backend; wymagają zależności obu pakietów. Bez uruchamiania przeglądarki.
 - `npm run test:frontend` — 17 testów jednostkowych w `tests/unit/`: sygnały, walidacja przydziału planszy, rozdzielenie wersji pul, token sesji, kontrola commita oraz oczekiwanie na publikację i błędy API hostingów. Nie są to testy interfejsu w przeglądarce.
-- `npm run test:backend` lub `npm test --prefix server` — 19 testów w `server/tests/`: losowanie, wspólne reguły/dane gry i integracja Socket.IO, w tym potwierdzanie i ponawianie ruchów, blokada źródła tekstów, zajęte nazwy graczy, nieprawidłowe komunikaty, błędne/spóźnione ruchy, równoczesne BINGO, rozłączenia i wznowienie sesji.
+- `npm run test:backend` lub `npm test --prefix server` — 20 testów w `server/tests/`: losowanie, wspólne reguły/dane gry i integracja Socket.IO, w tym potwierdzanie i ponawianie ruchów, blokada źródła tekstów, zajęte nazwy graczy, nieprawidłowe komunikaty, błędne/spóźnione ruchy, równoczesne BINGO, rozłączenia i wznowienie sesji.
 - `npm run test:e2e:install` — pobranie Chromium, Firefox i WebKit do Playwright (ponów po aktualizacji Playwright); na Linux CI może być potrzebne `npx playwright install --with-deps chromium firefox webkit`.
-- `npm run test:e2e` — 14 scenariuszy w 5 projektach (70 wykonań): Chromium, Firefox, WebKit oraz emulowane Pixel 7 i iPhone 13. Gra/rewanż, oczekiwanie na wynik BINGO, utrata potwierdzenia ruchu i retry, adresy bez `#` i uzupełnianie nazwy pokoju z adresu, fokus, pamięć preferencji i sesji, blokowanie zajętych nazw, kopiowanie nazwy pokoju i błąd schowka, odrzucenie/timeout dołączania, utrata połączenia i RWD z powiększonym tekstem.
+- `npm run test:e2e` — 14 scenariuszy w 5 projektach (70 wykonań): Chromium, Firefox, WebKit oraz emulowane Pixel 7 i iPhone 13. Gra/rewanż, modal odznaczenia, rozwijane zaznaczenia graczy, oczekiwanie na wynik BINGO, utrata potwierdzenia ruchu i retry, adresy bez `#` i uzupełnianie nazwy pokoju z adresu, fokus, pamięć preferencji i sesji, Wake Lock, ciche błędy podglądu lobby, blokowanie zajętych nazw, kopiowanie nazwy pokoju i błąd schowka, odrzucenie/timeout dołączania, utrata połączenia i RWD z powiększonym tekstem.
 - `npm run test:all` — testy jednostkowe/integracyjne oraz E2E.
 - Pre-commit hook (Husky + lint-staged) uruchamia `biome check --write` dla plików JS/TS/JSX/TSX (także MTS/CTS), JSON/JSONC, CSS, Markdown, YAML i HTML dodanych do staging area, następnie pełny typecheck aplikacji i testów. Poprawki formatowania i bezpieczne poprawki lintowania są automatycznie dodawane do tego samego commita; nie trzeba wykonywać ponownego `git add` ani cofać commita. Wynik Biome jest widoczny także przy sukcesie. Pozostałe ostrzeżenia Biome lub błędy którejkolwiek kontroli blokują commit.
 - Biome ma konfigurację w `biome.json` i pomija pliki ignorowane przez Git oraz lockfile. Markdown nie jest objęty skonfigurowanym formatowaniem.
@@ -182,7 +184,7 @@ Uwaga: wszystko co zaczyna się od `VITE_` trafia do bundla i jest publiczne —
 ### Backend
 
 - `PORT` — port nasłuchiwania serwera (na Render ustawiany automatycznie; lokalnie fallback `3001`).
-- `RESUME_GRACE_MS` — czas karencji po utracie połączenia; domyślnie `1800000` ms (30 minut). `0` wyłącza wznawianie.
+- `RESUME_GRACE_MS` — czas karencji po utracie połączenia; domyślnie `43200000` ms (12 godzin), maksimum `86400000` ms (24 godziny). `0` wyłącza wznawianie.
 
 Backend nie wczytuje automatycznie `server/.env`. Ustaw zmienne w środowisku procesu, np. `$env:PORT="3001"` w PowerShell, lub w panelu hostingu.
 
@@ -250,7 +252,7 @@ Przycisk „Przetestuj sygnał” pozwala sprawdzić włączone opcje.
 Wibracje wymagają obsługi `navigator.vibrate` — Safari na iPhonie ich nie obsługuje.
 Nie są to powiadomienia systemowe/push: sygnały działają wyłącznie w widocznej stronie.
 Po zawieszeniu dźwięku przez system może być potrzebne jego ponowne włączenie przyciskiem; aplikacja pokaże błąd.
-Po przejściu do tła lub zablokowaniu telefonu przeglądarka może zawiesić połączenie. Po powrocie w ciągu 30 minut aplikacja automatycznie przywraca sesję, planszę i zaznaczenia.
+W trakcie gry aplikacja próbuje pobrać Screen Wake Lock, żeby ograniczyć blokowanie ekranu. Po przejściu do tła lub zablokowaniu telefonu przeglądarka nadal może zawiesić połączenie. Po powrocie w ciągu 12 godzin aplikacja automatycznie przywraca sesję, planszę i zaznaczenia. To rozwiązanie tymczasowe wymaga, by backend Render nie został zrestartowany lub wdrożony w trakcie przerwy; trwałość po restarcie wymaga Redis lub bazy danych.
 
 ## Uruchomienie lokalne
 
