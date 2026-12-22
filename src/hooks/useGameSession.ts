@@ -187,6 +187,7 @@ export function useGameSession(
   useEffect(() => {
     const onConnect = () => attemptResume();
     const onDisconnect = (reason: string) => {
+      const hadActiveBoard = activeBoard.current !== null;
       finishJoin();
       resumeRun.current += 1;
       resumeInFlight.current = false;
@@ -200,7 +201,7 @@ export function useGameSession(
         return;
       }
       reset();
-      toast.error(UI.disconnected);
+      if (hadActiveBoard) toast.error(UI.disconnected);
     };
     const onConnectError = () => {
       finishJoin();

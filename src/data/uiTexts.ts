@@ -70,8 +70,11 @@ export const UI = {
     "Serwer nie potwierdził ruchu. Ponów potwierdzenie lub wyjdź z pokoju.",
   retryMark: "Ponów potwierdzenie ruchu",
   markRejected: "Serwer odrzucił ruch. Przywrócono potwierdzony stan planszy.",
+  unmarkTitle: "Odznaczyć kafelek?",
   confirmUnmark: (text: string) =>
-    `Odznaczyć „${text.length > 54 ? `${text.slice(0, 54)}…` : text}”?`,
+    `Czy na pewno chcesz odznaczyć „${text.length > 54 ? `${text.slice(0, 54)}…` : text}”?`,
+  keepMarked: "Zostaw zaznaczone",
+  unmarkTile: "Odznacz kafelek",
   markedTiles: "Zaznaczone hasła",
   noMarkedTiles: "Brak zaznaczonych haseł",
   showPlayerTiles: (user: string) => `Pokaż zaznaczone hasła gracza ${user}`,

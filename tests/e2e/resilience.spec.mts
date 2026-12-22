@@ -43,11 +43,14 @@ test("a lost mark acknowledgement can be retried without toggling the tile", asy
   await expect(tiles.nth(8)).toBeEnabled();
   await expect(tiles.nth(8)).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".board-count")).toHaveText("1 / 9");
-  page.once("dialog", (dialog) => dialog.dismiss());
   await tiles.nth(8).click();
+  await expect(
+    page.getByRole("dialog", { name: UI.unmarkTitle }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: UI.keepMarked }).click();
   await expect(page.locator(".board-count")).toHaveText("1 / 9");
-  page.once("dialog", (dialog) => dialog.accept());
   await tiles.nth(8).click();
+  await page.getByRole("button", { name: UI.unmarkTile }).click();
   await expect(page.locator(".board-count")).toHaveText("0 / 9");
 
   await page.evaluate(async () => {
@@ -412,4 +415,35 @@ test("losing the connection returns to a usable lobby", async ({ page }) => {
     socket.connect();
   });
   await expect(page.locator("form button[type=submit]")).toBeEnabled();
+});
+
+test("lobby connection checks fail quietly without claiming an active loss", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.locator(".connection")).toContainText(UI.connected);
+  await page.evaluate(async () => {
+    const url = "/src/socket.ts";
+    const { socket }: typeof import("../../src/socket.ts") = await import(url);
+    socket.emit = new Proxy(socket.emit, {
+      apply(target, receiver, args: unknown[]) {
+        if (args[0] === "watch-room") return receiver;
+        return Reflect.apply(target, receiver, args);
+      },
+    });
+  });
+  await page
+    .getByLabel(UI.roomLabel, { exact: true })
+    .fill(`quiet-lookup-${crypto.randomUUID()}`);
+  await expect(page.getByText(UI.lookupFailed, { exact: true })).toBeVisible({
+    timeout: 7000,
+  });
+  await expect(page.getByText(UI.lookupError, { exact: true })).toHaveCount(0);
+
+  await page.evaluate(async () => {
+    const url = "/src/socket.ts";
+    const { socket }: typeof import("../../src/socket.ts") = await import(url);
+    socket.disconnect();
+  });
+  await expect(page.getByText(UI.disconnected, { exact: true })).toHaveCount(0);
 });
