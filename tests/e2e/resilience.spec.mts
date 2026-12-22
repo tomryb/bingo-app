@@ -425,9 +425,18 @@ test("lobby connection checks fail quietly without claiming an active loss", asy
   await page.evaluate(async () => {
     const url = "/src/socket.ts";
     const { socket }: typeof import("../../src/socket.ts") = await import(url);
+    let failed = false;
     socket.emit = new Proxy(socket.emit, {
       apply(target, receiver, args: unknown[]) {
-        if (args[0] === "watch-room") return receiver;
+        if (args[0] === "watch-room" && !failed) {
+          failed = true;
+          const callback = args[args.length - 1];
+          args[args.length - 1] = () => {};
+          queueMicrotask(() => {
+            if (typeof callback === "function")
+              callback(new Error("Simulated acknowledgement timeout"));
+          });
+        }
         return Reflect.apply(target, receiver, args);
       },
     });
@@ -439,6 +448,8 @@ test("lobby connection checks fail quietly without claiming an active loss", asy
     timeout: 7000,
   });
   await expect(page.getByText(UI.lookupError, { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: UI.retry, exact: true }).click();
+  await expect(page.getByText(UI.newRoom, { exact: true })).toBeVisible();
 
   await page.evaluate(async () => {
     const url = "/src/socket.ts";
