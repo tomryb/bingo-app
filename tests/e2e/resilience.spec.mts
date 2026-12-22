@@ -286,6 +286,12 @@ test("occupied names are rejected and a renamed player can join", async ({
       await openLobby(player);
       await player.getByLabel(UI.nameLabel).fill("Alex");
       await player.getByLabel(UI.roomLabel, { exact: true }).fill(roomId);
+      if (player === second) {
+        await player.getByLabel(UI.roomLabel, { exact: true }).blur();
+        await expect(
+          player.getByRole("status").filter({ hasText: UI.existingRoom(5) }),
+        ).toBeVisible();
+      }
       await player.locator("form button[type=submit]").click();
       if (player === page) {
         await expect(
