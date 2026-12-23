@@ -87,6 +87,9 @@ test("two players create and join a room, finish a round and replay together", a
         page.getByRole("heading", { name: `${PLAYERS_TITLE} (2)` }),
       ).toBeVisible();
     }
+    await expect(
+      first.getByText("Kuba dołącza do pokoju", { exact: true }),
+    ).toBeVisible();
 
     const firstLayout = await tiles(first).allTextContents();
     const secondLayout = await tiles(second).allTextContents();
@@ -169,6 +172,9 @@ test("two players create and join a room, finish a round and replay together", a
 
     await second.getByRole("button", { name: UI.leave, exact: true }).click();
     await expect(second.getByLabel(UI.nameLabel)).toBeVisible();
+    await expect(
+      first.getByText("Kuba opuszcza pokój", { exact: true }),
+    ).toBeVisible();
     await expect(
       first.getByRole("heading", { name: `${PLAYERS_TITLE} (1)` }),
     ).toBeVisible();
