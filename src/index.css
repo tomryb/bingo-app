@@ -1,4 +1,9 @@
 @import "./styles/base.css";
+@import "./styles/themes/christmas.css";
+@import "./styles/themes/easter.css";
+@import "./styles/themes/summer.css";
+@import "./styles/themes/wedding.css";
+@import "./styles/themes/new-year.css";
 @import "./styles/components.css";
 @import "./styles/layout.css";
 @import "./styles/lobby.css";

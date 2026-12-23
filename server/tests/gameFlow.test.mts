@@ -1,180 +1,21 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { once } from "node:events";
-import { createServer } from "node:net";
-import test, { type TestContext } from "node:test";
-import { fileURLToPath } from "node:url";
-import { io, type Socket } from "socket.io-client";
+import test from "node:test";
 import texts from "../../src/data/texts.ts";
 import {
   MAX_PLAYER_NAME_LENGTH,
   MAX_ROOM_NAME_LENGTH,
 } from "../../src/shared/limits.ts";
-import { TEXTS_VERSION } from "../../src/textsVersion.ts";
-import type { BoardSize, RoomInfo } from "../../src/types/bingo.ts";
-import type {
-  ClientToServerEvents,
-  ServerToClientEvents,
-} from "../../src/types/socket.ts";
-
-type TestSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
-type EventPayload<K extends keyof ServerToClientEvents> = Parameters<
-  ServerToClientEvents[K]
->[0];
-
-function nextEvent<K extends keyof ServerToClientEvents>(
-  socket: TestSocket,
-  event: K,
-  matches: (value: EventPayload<K>) => boolean = () => true,
-) {
-  return new Promise<EventPayload<K>>((resolve, reject) => {
-    const timer = setTimeout(() => {
-      socket.offAny(onEvent);
-      reject(new Error(`Timed out waiting for ${event}`));
-    }, 5000);
-    function onEvent(received: string, value: EventPayload<K>) {
-      if (received !== event) return;
-      if (!matches(value)) return;
-      clearTimeout(timer);
-      socket.offAny(onEvent);
-      resolve(value);
-    }
-    socket.onAny(onEvent);
-  });
-}
-
-async function unusedPort() {
-  const listener = createServer();
-  listener.listen(0, "127.0.0.1");
-  await once(listener, "listening");
-  const address = listener.address();
-  assert.ok(address && typeof address !== "string");
-  const { port } = address;
-  await new Promise<void>((resolve, reject) =>
-    listener.close((error) => (error ? reject(error) : resolve())),
-  );
-  return port;
-}
-
-async function startServer(t: TestContext) {
-  const port = await unusedPort();
-  const child = spawn(process.execPath, ["--import", "tsx", "index.ts"], {
-    cwd: fileURLToPath(new URL("..", import.meta.url)),
-    env: { ...process.env, PORT: String(port) },
-    stdio: ["ignore", "pipe", "pipe"],
-  });
-  const clients: TestSocket[] = [];
-  const warnings: string[] = [];
-  child.stderr.on("data", (chunk) => warnings.push(String(chunk)));
-  t.after(async () => {
-    for (const client of clients) client.disconnect();
-    if (child.exitCode === null) {
-      const exited = once(child, "exit");
-      child.kill();
-      await exited;
-    }
-  });
-  await new Promise<void>((resolve, reject) => {
-    let output = "";
-    const timer = setTimeout(
-      () => reject(new Error(`Server startup timeout: ${output}`)),
-      8000,
-    );
-    child.stdout.on("data", (chunk) => {
-      output += chunk;
-      if (output.includes("Socket server running")) {
-        clearTimeout(timer);
-        resolve();
-      }
-    });
-    child.stderr.on("data", (chunk) => {
-      output += chunk;
-    });
-    child.once("error", (error) => {
-      clearTimeout(timer);
-      reject(error);
-    });
-    child.once("exit", (code) => {
-      clearTimeout(timer);
-      reject(new Error(`Server exited (${code}): ${output}`));
-    });
-  });
-
-  async function connect() {
-    const client: TestSocket = io(`http://127.0.0.1:${port}`, {
-      autoConnect: false,
-      reconnection: false,
-    });
-    clients.push(client);
-    const connected = new Promise<void>((resolve, reject) => {
-      const timer = setTimeout(
-        () => reject(new Error("Connection timed out")),
-        5000,
-      );
-      client.once("connect", () => {
-        clearTimeout(timer);
-        resolve();
-      });
-      client.once("connect_error", (error) => {
-        clearTimeout(timer);
-        reject(error);
-      });
-    });
-    client.connect();
-    await connected;
-    return client;
-  }
-  return Object.assign(connect, { warnings });
-}
-
-async function join(
-  client: TestSocket,
-  roomId: string,
-  user: string,
-  size: BoardSize = 3,
-  joinRequestId?: string,
-) {
-  const assigned = nextEvent(client, "join-accepted");
-  client.emit("join-room", {
-    roomId,
-    user,
-    size,
-    textsVersion: TEXTS_VERSION,
-    ...(joinRequestId === undefined ? {} : { joinRequestId }),
-  });
-  return assigned;
-}
-
-// Engine.IO wraps this Socket.IO EVENT packet; intentionally bypass static types.
-function emitRaw(client: TestSocket, event: string, ...args: unknown[]) {
-  client.io.engine.write(`2${JSON.stringify([event, ...args])}`);
-}
-
-// An ACK is an ordering barrier: earlier messages on this connection were processed.
-function sync(client: TestSocket, roomId: string) {
-  return new Promise<RoomInfo>((resolve, reject) => {
-    client
-      .timeout(3000)
-      .emit("watch-room", { roomId }, (error, value) =>
-        error ? reject(error) : resolve(value),
-      );
-  });
-}
-
-function observe(client: TestSocket) {
-  const marks: EventPayload<"mark">[] = [];
-  const summaries: EventPayload<"round-ended">[] = [];
-  client.on("mark", (value) => marks.push(value));
-  client.on("round-ended", (value) => summaries.push(value));
-  return { marks, summaries };
-}
-
-function dropConnection(client: TestSocket) {
-  return new Promise<void>((resolve) => {
-    client.once("disconnect", () => resolve());
-    client.io.engine.close();
-  });
-}
+import {
+  emitRaw,
+  join,
+  nextEvent,
+  observe,
+  roomInfo,
+  startServer,
+  sync,
+  TEST_SETTINGS,
+  TEST_VERSION,
+} from "./helpers.mts";
 
 test("absolute marks acknowledge authoritative state and retries do not toggle or notify twice", async (t) => {
   const connect = await startServer(t);
@@ -239,7 +80,8 @@ test("names are unique within a room and released when a player leaves", async (
       roomId,
       user,
       size: 3,
-      textsVersion: TEXTS_VERSION,
+      ...TEST_SETTINGS,
+      textsVersion: TEST_VERSION,
       joinRequestId: "occupied-name",
     });
     assert.deepEqual(await rejected, {
@@ -250,7 +92,7 @@ test("names are unique within a room and released when a player leaves", async (
   const state = nextEvent(first, "room-state");
   assert.equal((await join(first, roomId, "Tomasz")).roundId, board.roundId);
   assert.deepEqual((await state).players, [
-    { id: first.id, user: "Tomasz", markedTexts: [] },
+    { id: first.id, user: "Tomasz", offline: false, markedTexts: [] },
   ]);
   await join(second, "another-room", "Tomasz");
   second.emit("leave-room", { roomId: "another-room" });
@@ -260,22 +102,6 @@ test("names are unique within a room and released when a player leaves", async (
   await sync(first, roomId);
   const third = await connect();
   await join(third, roomId, "Tomasz");
-});
-
-test("room names are canonicalized without case sensitivity", async (t) => {
-  const connect = await startServer(t);
-  const first = await connect();
-  const second = await connect();
-  const firstBoard = await join(first, "  WIGILIA  ", "Ania");
-  const secondBoard = await join(second, "Wigilia", "Kuba", 5);
-
-  assert.equal(firstBoard.roomId, "wigilia");
-  assert.equal(secondBoard.roomId, "wigilia");
-  assert.equal(secondBoard.size, firstBoard.size);
-  assert.deepEqual(await sync(second, " WIGILIA "), {
-    roomId: "wigilia",
-    size: 3,
-  });
 });
 
 test("Socket.IO preserves room size, boards, winner order, readiness and exit flow", {
@@ -337,7 +163,7 @@ test("Socket.IO preserves room size, boards, winner order, readiness and exit fl
   assert.deepEqual(await left, { roomId, id: second.id, user: "Kuba" });
   first.emit("leave-room", { roomId });
   const info = await sync(first, roomId);
-  assert.deepEqual(info, { roomId, size: null });
+  assert.deepEqual(info, roomInfo(roomId, null));
 });
 
 test("invalid, foreign and stale marks cannot change a round or its final snapshot", {
@@ -394,12 +220,13 @@ test("invalid, foreign and stale marks cannot change a round or its final snapsh
 
   const lateSummary = nextEvent(outsider, "round-ended");
   await join(outsider, roomId, "Ola");
-  const expandedSummary = await lateSummary;
-  assert.deepEqual(
-    expandedSummary.players.map((player) => player.user),
-    ["Ania", "Kuba", "Ola"],
-  );
-  assert.equal(expandedSummary.players[2].markedCount, 0);
+  assert.deepEqual(await lateSummary, {
+    ...snapshot,
+    players: [
+      ...snapshot.players,
+      { id: outsider.id, user: "Ola", markedCount: 0 },
+    ],
+  });
 
   const restarted = nextEvent(first, "join-accepted");
   for (const client of [first, second, outsider]) {
@@ -476,6 +303,7 @@ test("disconnecting during play removes the player; reconnecting starts a clean 
     {
       id: first.id,
       user: "Ania",
+      offline: false,
       markedTexts: [board.boardTexts[0]],
     },
   ]);
@@ -503,7 +331,7 @@ test("disconnecting during play removes the player; reconnecting starts a clean 
   reconnected.disconnect();
   await lastLeft;
   first.emit("leave-room", { roomId });
-  assert.deepEqual(await sync(first, roomId), { roomId, size: null });
+  assert.deepEqual(await sync(first, roomId), roomInfo(roomId, null));
 });
 
 test("disconnects remove ready players and stop absent players blocking a replay", {
@@ -554,8 +382,8 @@ test("disconnects remove ready players and stop absent players blocking a replay
   const newcomer = await connect();
   await join(newcomer, roomId, "Iga");
   assert.deepEqual((await state).players, [
-    { id: second.id, user: "Kuba", markedTexts: [] },
-    { id: newcomer.id, user: "Iga", markedTexts: [] },
+    { id: second.id, user: "Kuba", offline: false, markedTexts: [] },
+    { id: newcomer.id, user: "Iga", offline: false, markedTexts: [] },
   ]);
   const mark = nextEvent(newcomer, "mark");
   second.emit("mark", { roomId, roundId: newBoard.roundId, index: 0 });
@@ -577,12 +405,14 @@ test("malformed socket requests are rejected without crashing or mutating a game
     roomId,
     user: "Ania",
     size: 3,
-    textsVersion: TEXTS_VERSION,
+    ...TEST_SETTINGS,
+    textsVersion: TEST_VERSION,
   };
   const malformed: { event: string; args: unknown[] }[] = [];
   for (const event of [
     "watch-room",
     "join-room",
+    "resume-session",
     "leave-room",
     "mark",
     "set-mark",
@@ -642,6 +472,23 @@ test("malformed socket requests are rejected without crashing or mutating a game
       args: [{ ...validJoin, joinRequestId }],
     });
   }
+  for (const occasion of [null, 123, "unknown", "", {}, []]) {
+    malformed.push({ event: "join-room", args: [{ ...validJoin, occasion }] });
+  }
+  for (const source of [null, 123, "unknown", "", {}, []]) {
+    malformed.push({ event: "join-room", args: [{ ...validJoin, source }] });
+  }
+  malformed.push(
+    // Only one of the two settings is present.
+    { event: "join-room", args: [{ ...validJoin, source: undefined }] },
+    { event: "join-room", args: [{ ...validJoin, occasion: undefined }] },
+    { event: "resume-session", args: [{ roomId, token: "t" }] },
+    { event: "resume-session", args: [{ roomId, token: "t" }, "not-an-ack"] },
+    { event: "leave-room", args: [{ roomId, token: 123 }] },
+    { event: "leave-room", args: [{ roomId, token: "" }] },
+    { event: "leave-room", args: [{ roomId, token: null }] },
+    { event: "leave-room", args: [{ roomId, token: "t".repeat(201) }] },
+  );
   for (const index of [-1, 9, 25, 1.5, null, "0", {}, Number.NaN]) {
     malformed.push({ event: "mark", args: [{ ...member, index }] });
     malformed.push({
@@ -684,7 +531,7 @@ test("malformed socket requests are rejected without crashing or mutating a game
       joinRequestId,
     });
   }
-  assert.deepEqual(await sync(first, roomId), { roomId, size: 3 });
+  assert.deepEqual(await sync(first, roomId), roomInfo(roomId, 3));
   await sync(second, roomId);
   assert.deepEqual(events, { marks: [], summaries: [] });
   const mark = nextEvent(second, "mark");
@@ -700,7 +547,7 @@ test("malformed socket requests are rejected without crashing or mutating a game
   for (const line of connect.warnings.join("").trim().split(/\r?\n/)) {
     assert.match(
       line,
-      /^Rejected socket event: (watch-room|unwatch-room|join-room|leave-room|mark|set-mark|round-restart|unknown-event)$/,
+      /^Rejected socket event: (watch-room|unwatch-room|join-room|resume-session|leave-room|mark|set-mark|round-restart|unknown-event)$/,
     );
   }
 });
@@ -722,16 +569,17 @@ test("room and user normalization preserves version rejection and valid joins", 
       roomId,
       size: 3,
       user: "Ania",
+      ...TEST_SETTINGS,
       textsVersion,
       ...correlation,
     });
     assert.deepEqual(await mismatch, {
       client: textsVersion ?? "missing",
-      server: TEXTS_VERSION,
+      server: TEST_VERSION,
     });
     assert.deepEqual(await rejected, {
       reason: "texts-version-mismatch",
-      serverTextsVersion: TEXTS_VERSION,
+      serverTextsVersion: TEST_VERSION,
       ...correlation,
     });
     assert.equal((await sync(client, roomId)).size, null);
@@ -751,7 +599,8 @@ test("room and user normalization preserves version rejection and valid joins", 
           roomId: sizeRoom,
           user: "Ania",
           size,
-          textsVersion: TEXTS_VERSION,
+          ...TEST_SETTINGS,
+          textsVersion: TEST_VERSION,
           ...(joinRequestId === undefined ? {} : { joinRequestId }),
         });
         assert.deepEqual(await rejected, {
@@ -767,104 +616,25 @@ test("room and user normalization preserves version rejection and valid joins", 
   assert.equal(board.roomId, roomId);
   assert.equal(board.joinRequestId, "join-123");
   assert.deepEqual((await state).players, [
-    { id: client.id, user: "Ania", markedTexts: [] },
+    { id: client.id, user: "Ania", offline: false, markedTexts: [] },
   ]);
-  assert.deepEqual(await sync(client, ` ${roomId} `), { roomId, size: 3 });
+  assert.deepEqual(await sync(client, ` ${roomId} `), roomInfo(roomId, 3));
   client.emit("unwatch-room");
   const repeated = await join(client, roomId, "Ania", 5, "repeat-join");
   assert.equal(repeated.size, 3);
   assert.equal(repeated.joinRequestId, "repeat-join");
   client.emit("leave-room", { roomId: `  ${roomId} ` });
-  assert.deepEqual(await sync(client, roomId), { roomId, size: null });
+  assert.deepEqual(await sync(client, roomId), roomInfo(roomId, null));
   const boundaryRoom = "r".repeat(MAX_ROOM_NAME_LENGTH);
   const boundaryUser = "u".repeat(MAX_PLAYER_NAME_LENGTH);
   const boundaryState = nextEvent(client, "room-state");
   await join(client, boundaryRoom, boundaryUser);
   assert.deepEqual((await boundaryState).players, [
-    { id: client.id, user: boundaryUser, markedTexts: [] },
+    {
+      id: client.id,
+      user: boundaryUser,
+      offline: false,
+      markedTexts: [],
+    },
   ]);
-});
-
-test("a room locks its text source and rejects a different pool", async (t) => {
-  const connect = await startServer(t);
-  const first = await connect();
-  const second = await connect();
-  const roomId = "source-lock";
-  await join(first, roomId, "Ania");
-  const rejected = nextEvent(second, "join-rejected");
-  second.emit("join-room", {
-    roomId,
-    user: "Marta",
-    size: 3,
-    source: "marta",
-    textsVersion: TEXTS_VERSION,
-  });
-  assert.equal((await rejected).reason, "source-changed");
-  assert.deepEqual(await sync(second, roomId), { roomId, size: 3 });
-});
-
-test("a lost connection resumes the same board and marks with a token", async (t) => {
-  const connect = await startServer(t);
-  const first = await connect();
-  const peer = await connect();
-  const roomId = "resume-master";
-  const board = await join(first, roomId, "Ania");
-  await join(peer, roomId, "Kuba");
-  assert.ok(board.sessionToken);
-  const marked = await first.timeout(3000).emitWithAck("set-mark", {
-    roomId,
-    roundId: board.roundId,
-    index: 4,
-    marked: true,
-  });
-  assert.equal(marked.accepted, true);
-  await dropConnection(first);
-
-  const returned = await connect();
-  const result = await returned.timeout(3000).emitWithAck("resume-session", {
-    roomId,
-    token: board.sessionToken,
-  });
-  assert.equal(result.ok, true);
-  if (!result.ok) throw new Error("Resume failed");
-  assert.deepEqual(result.board.boardTexts, board.boardTexts);
-  assert.equal(result.board.roundId, board.roundId);
-  assert.equal(result.board.selected?.[4], true);
-  assert.equal(result.board.source, "custom");
-});
-
-test("an offline player does not block a replay during the resume grace period", async (t) => {
-  const connect = await startServer(t);
-  const first = await connect();
-  const second = await connect();
-  const third = await connect();
-  const roomId = "offline-replay";
-  const board = await join(first, roomId, "Ania");
-  await join(second, roomId, "Kuba");
-  const thirdBoard = await join(third, roomId, "Ola");
-  const ended = nextEvent(first, "round-ended");
-  for (const index of [0, 1, 2])
-    first.emit("mark", { roomId, roundId: board.roundId, index });
-  await ended;
-
-  first.emit("round-restart", { roomId, roundId: board.roundId });
-  await sync(first, roomId);
-  second.emit("round-restart", { roomId, roundId: board.roundId });
-  await sync(second, roomId);
-
-  const restarted = nextEvent(first, "join-accepted");
-  await dropConnection(third);
-  const newBoard = await restarted;
-  assert.notEqual(newBoard.roundId, board.roundId);
-
-  assert.ok(thirdBoard.sessionToken);
-  const returned = await connect();
-  const resumed = await returned.timeout(3000).emitWithAck("resume-session", {
-    roomId,
-    token: thirdBoard.sessionToken,
-  });
-  assert.equal(resumed.ok, true);
-  if (!resumed.ok) throw new Error("Resume failed");
-  assert.equal(resumed.board.roundId, newBoard.roundId);
-  assert.deepEqual(resumed.board.selected, Array<boolean>(9).fill(false));
 });

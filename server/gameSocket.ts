@@ -1,42 +1,51 @@
 import { randomUUID } from "node:crypto";
 import type { Server } from "socket.io";
+import { isReservedRoomName } from "../src/shared/roomNames";
 import {
-  availableSizes,
   poolVersion,
-  resolvePool,
-} from "../src/shared/textPools.js";
-import type { RoomInfo, TextSource } from "../src/types/bingo.js";
+  sameSettings,
+  uniquePoolSize,
+} from "../src/shared/textPools";
+import type { RoomInfo } from "../src/types/bingo";
+import type { RoomSettingsInfo } from "../src/types/occasion";
 import type {
   ClientToServerEvents,
   MarkResult,
+  ResumeRequest,
   ResumeResult,
   ServerToClientEvents,
   SetMarkRequest,
-} from "../src/types/socket.js";
-import { checkBingo } from "../src/utils/checkBingo.js";
-import { createBoard } from "./board.js";
+} from "../src/types/socket";
+import { checkBingo } from "../src/utils/checkBingo";
+import { createBoard } from "./board";
 import {
   createPresence,
   DEFAULT_RESUME_GRACE_MS,
   isRecoverableDisconnect,
-} from "./presence.js";
+} from "./presence";
 import {
+  createRoomState,
   createSessionToken,
   type RoomState,
   rekeyPlayer,
-} from "./roomState.js";
+} from "./roomState";
 import {
   joinRequestCorrelation,
   rejectedEventLabel,
   validateSocketRequest,
-} from "./socketValidation.js";
+} from "./socketValidation";
 
 function normalizePlayerName(name: string) {
   return name.normalize("NFKC").toLocaleLowerCase("pl-PL");
 }
 
 interface GameSocketOptions {
+  /** How long a player who lost the connection may resume (0 disables). */
   resumeGraceMs?: number;
+}
+
+function roomSettingsInfo(room: RoomState): RoomSettingsInfo {
+  return { ...room.settings, textsVersion: room.textsVersion };
 }
 
 export function registerGameSockets(
@@ -45,11 +54,13 @@ export function registerGameSockets(
 ) {
   const rooms = new Map<string, RoomState>();
   const roomWatchers = new Map<string, string>();
-  const presence = createPresence(io, resumeGraceMs, (roomId, socketId) =>
-    removeRoomPlayer(socketId, roomId),
-  );
+  const presence = createPresence({
+    io,
+    graceMs: resumeGraceMs,
+    expire: (roomId, socketId) => removeRoomPlayer(socketId, roomId),
+  });
 
-  function assignment(
+  function boardAssignment(
     socketId: string,
     roomId: string,
     room: RoomState,
@@ -58,7 +69,8 @@ export function registerGameSockets(
     return {
       roomId,
       size: room.size,
-      source: room.source,
+      occasion: room.settings.occasion,
+      source: room.settings.source,
       textsVersion: room.textsVersion,
       boardTexts: room.boards[socketId],
       roundId: room.roundId,
@@ -75,7 +87,7 @@ export function registerGameSockets(
   ) {
     io.to(socketId).emit(
       "join-accepted",
-      assignment(socketId, roomId, room, joinRequestId),
+      boardAssignment(socketId, roomId, room, joinRequestId),
     );
   }
 
@@ -93,7 +105,7 @@ export function registerGameSockets(
       room.ready.clear();
       for (const id of members) {
         room.marked[id] = Array<boolean>(room.size * room.size).fill(false);
-        room.boards[id] = createBoard([...room.texts], room.size, [
+        room.boards[id] = createBoard(room.pool, room.size, [
           ...previousBoards,
           ...Object.values(room.boards),
         ]);
@@ -114,30 +126,32 @@ export function registerGameSockets(
     return {
       roomId,
       size: room?.size ?? null,
-      ...(room?.source === "marta" ? { source: room.source } : {}),
+      settings: room ? roomSettingsInfo(room) : null,
     };
   }
 
   function broadcastRoomState(roomId: string) {
     for (const [socketId, watchedRoom] of roomWatchers) {
-      if (watchedRoom === roomId)
+      if (watchedRoom === roomId) {
         io.to(socketId).emit("room-info", getRoomInfo(roomId));
+      }
     }
     const room = rooms.get(roomId);
     if (!room) return;
     io.to(roomId).emit("room-state", {
       roomId,
       size: room.size,
-      source: room.source,
       players: Object.entries(room.usernames).map(([id, user]) => ({
         id,
         user,
+        offline: room.offline.has(id),
         markedTexts: room.boards[id].filter(
           (_, index) => room.marked[id][index],
         ),
-        ...(room.offline.has(id) ? { offline: true } : {}),
       })),
       textsVersion: room.textsVersion,
+      occasion: room.settings.occasion,
+      source: room.settings.source,
     });
   }
 
@@ -152,7 +166,9 @@ export function registerGameSockets(
     delete room.tokens[socketId];
     room.ready.delete(socketId);
     io.to(roomId).emit("user-left", { id: socketId, user, roomId });
-    if (Object.keys(room.marked).length === 0) rooms.delete(roomId);
+    if (Object.keys(room.marked).length === 0) {
+      rooms.delete(roomId);
+    }
     broadcastRoomState(roomId);
     updateReadiness(roomId, room);
   }
@@ -164,11 +180,13 @@ export function registerGameSockets(
       reason: string,
       joinRequestId?: string,
       serverTextsVersion?: string,
+      roomSettings?: RoomSettingsInfo,
     ) {
       socket.emit("join-rejected", {
         reason,
         ...(joinRequestId === undefined ? {} : { joinRequestId }),
         ...(serverTextsVersion === undefined ? {} : { serverTextsVersion }),
+        ...(roomSettings === undefined ? {} : { roomSettings }),
       });
     }
 
@@ -208,24 +226,42 @@ export function registerGameSockets(
       ({
         roomId,
         size,
-        source = "custom",
         user,
+        occasion,
+        source,
         textsVersion,
         joinRequestId,
       }: {
         roomId: string;
         size: 3 | 4 | 5;
-        source?: TextSource;
         user?: string;
+        occasion?: RoomSettingsInfo["occasion"];
+        source?: RoomSettingsInfo["source"];
         textsVersion?: string;
         joinRequestId?: string;
       }) => {
-        const existing = rooms.get(roomId);
-        if (existing && existing.source !== source) {
-          rejectJoin("source-changed", joinRequestId, existing.textsVersion);
+        // Older clients do not send settings; never pick a theme for them.
+        if (occasion === undefined || source === undefined) {
+          rejectJoin("client-outdated", joinRequestId);
           return;
         }
-        const expectedVersion = existing?.textsVersion ?? poolVersion(source);
+        if (isReservedRoomName(roomId)) {
+          rejectJoin("room-name-reserved", joinRequestId);
+          return;
+        }
+        const requested = { occasion, source };
+        const existing = rooms.get(roomId);
+        if (existing && !sameSettings(existing.settings, requested)) {
+          rejectJoin(
+            "room-settings-changed",
+            joinRequestId,
+            existing.textsVersion,
+            roomSettingsInfo(existing),
+          );
+          return;
+        }
+        const expectedVersion =
+          existing?.textsVersion ?? poolVersion(requested);
         if (!textsVersion || textsVersion !== expectedVersion) {
           io.to(socket.id).emit("texts-version-mismatch", {
             client: textsVersion ?? "missing",
@@ -234,8 +270,9 @@ export function registerGameSockets(
           rejectJoin("texts-version-mismatch", joinRequestId, expectedVersion);
           return;
         }
+
         const roomSize = existing?.size ?? size;
-        if (!availableSizes(source).includes(roomSize)) {
+        if (uniquePoolSize(requested) < roomSize * roomSize) {
           rejectJoin("not-enough-texts", joinRequestId);
           return;
         }
@@ -252,32 +289,22 @@ export function registerGameSockets(
         }
 
         socket.join(roomId);
+
         let room = existing;
         if (!room) {
-          room = {
-            size,
-            source,
-            texts: resolvePool(source),
-            textsVersion: expectedVersion,
-            marked: {},
-            usernames: {},
-            boards: {},
-            tokens: {},
-            offline: new Map(),
-            roundId: randomUUID(),
-            summary: null,
-            ready: new Set(),
-          };
+          room = createRoomState(requested, size, randomUUID());
           rooms.set(roomId, room);
         }
+
         room.marked[socket.id] = Array(room.size * room.size).fill(false);
         room.usernames[socket.id] = userName;
-        room.tokens[socket.id] = createSessionToken();
+        room.tokens[socket.id] ??= createSessionToken();
         room.boards[socket.id] = createBoard(
-          [...room.texts],
+          room.pool,
           room.size,
           Object.values(room.boards),
         );
+
         sendBoard(socket.id, roomId, room, joinRequestId);
         if (room.summary) {
           if (!room.summary.players.some((player) => player.id === socket.id)) {
@@ -287,7 +314,7 @@ export function registerGameSockets(
               markedCount: 0,
             });
           }
-          io.to(roomId).emit("round-ended", room.summary);
+          io.to(socket.id).emit("round-ended", room.summary);
           updateReadiness(roomId, room);
         }
         io.to(roomId).emit("user-joined", {
@@ -302,7 +329,7 @@ export function registerGameSockets(
     socket.on(
       "resume-session",
       (
-        { roomId, token }: { roomId: string; token: string },
+        { roomId, token }: ResumeRequest,
         reply: (result: ResumeResult) => void,
       ) => {
         const room = rooms.get(roomId);
@@ -314,6 +341,7 @@ export function registerGameSockets(
           return;
         }
         if (previousId !== socket.id) {
+          // The previous connection may not have been detected as lost yet.
           const previous = io.sockets.sockets.get(previousId);
           presence.cancel(room, previousId);
           rekeyPlayer(room, previousId, socket.id);
@@ -322,11 +350,12 @@ export function registerGameSockets(
             previous.emit("session-replaced", { roomId });
           }
         }
+        const user = room.usernames[socket.id];
         socket.join(roomId);
         reply({
           ok: true,
           board: {
-            ...assignment(socket.id, roomId, room),
+            ...boardAssignment(socket.id, roomId, room),
             selected: [...room.marked[socket.id]],
           },
           summary: room.summary,
@@ -341,6 +370,14 @@ export function registerGameSockets(
               }
             : null,
         });
+        if (previousId !== socket.id) {
+          socket.to(roomId).emit("player-resumed", {
+            roomId,
+            id: socket.id,
+            user,
+            previousId,
+          });
+        }
         broadcastRoomState(roomId);
         updateReadiness(roomId, room);
       },
@@ -350,6 +387,7 @@ export function registerGameSockets(
       "leave-room",
       ({ roomId, token }: { roomId: string; token?: string }) => {
         socket.leave(roomId);
+        // A player who left while offline sends the token from a new connection.
         const room = rooms.get(roomId);
         const seat =
           token && room
@@ -372,15 +410,19 @@ export function registerGameSockets(
     }): boolean {
       const room = rooms.get(roomId);
       if (!room || roundId !== room.roundId) return false;
+
       const board = room.marked[socket.id];
       if (!board) return false;
       if (!Number.isInteger(index) || index < 0 || index >= board.length)
         return false;
       if (marked !== undefined && board[index] === marked) return true;
       if (room.summary) return false;
+
       board[index] = marked ?? !board[index];
+
       const text = room.boards[socket.id][index];
       broadcastRoomState(roomId);
+
       socket.to(roomId).emit("mark", {
         roomId,
         roundId: room.roundId,
@@ -388,12 +430,18 @@ export function registerGameSockets(
         text,
         marked: board[index],
       });
+
       if (checkBingo(board, room.size)) {
         room.summary = {
           roomId,
           roundId: room.roundId,
           size: room.size,
-          winner: { id: socket.id, user: room.usernames[socket.id] },
+          occasion: room.settings.occasion,
+          source: room.settings.source,
+          winner: {
+            id: socket.id,
+            user: room.usernames[socket.id],
+          },
           players: [
             socket.id,
             ...Object.keys(room.usernames).filter((id) => id !== socket.id),
@@ -409,6 +457,7 @@ export function registerGameSockets(
       return true;
     }
 
+    // Keep legacy toggle clients working while the frontend is being deployed.
     socket.on("mark", (request) => {
       applyMark(request);
     });
@@ -446,14 +495,15 @@ export function registerGameSockets(
 
     socket.on("disconnect", (reason) => {
       roomWatchers.delete(socket.id);
-      rooms.forEach((room, roomId) => {
+      const recoverable = resumeGraceMs > 0 && isRecoverableDisconnect(reason);
+      rooms.forEach((room, key) => {
         if (!(socket.id in room.marked)) return;
-        if (resumeGraceMs > 0 && isRecoverableDisconnect(reason)) {
-          presence.markOffline(roomId, room, socket.id);
-          broadcastRoomState(roomId);
-          updateReadiness(roomId, room);
+        if (recoverable) {
+          presence.markOffline(key, room, socket.id);
+          broadcastRoomState(key);
+          updateReadiness(key, room);
         } else {
-          removeRoomPlayer(socket.id, roomId);
+          removeRoomPlayer(socket.id, key);
         }
       });
     });

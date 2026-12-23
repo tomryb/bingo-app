@@ -1,16 +1,20 @@
 import type { FormEvent } from "react";
 import { BOARD_SIZE_LABELS, BOARD_SIZES } from "../data/boardSizes";
-import { ICONS } from "../data/icons";
-import { STEPS } from "../data/instructions";
 import { UI } from "../data/uiTexts";
 import type { useLobbyPreferences } from "../hooks/useLobbyPreferences";
 import type { useRoomPreview } from "../hooks/useRoomPreview";
 import { MAX_PLAYER_NAME_LENGTH, MAX_ROOM_NAME_LENGTH } from "../shared/limits";
+import { isReservedRoomName } from "../shared/roomNames";
 import { availableSizes } from "../shared/textPools";
+import type { RoomSettings } from "../types/occasion";
+import { getOccasion, sourceLabel } from "../utils/occasion";
+import OccasionScene from "./OccasionScene";
 
 interface LobbyPageProps {
   preferences: ReturnType<typeof useLobbyPreferences>;
   preview: ReturnType<typeof useRoomPreview>;
+  /** Settings in force: the existing room's or the local choice. */
+  settings: RoomSettings;
   connected: boolean;
   joining: boolean;
   resuming: boolean;
@@ -20,32 +24,20 @@ interface LobbyPageProps {
 export default function LobbyPage({
   preferences,
   preview,
+  settings,
   connected,
   joining,
   resuming,
   onJoin,
 }: LobbyPageProps) {
-  const {
-    size,
-    sizes,
-    source,
-    setSource,
-    setSize,
-    roomId,
-    setRoomId,
-    userName,
-    setUserName,
-  } = preferences;
-  const effectiveSizes = preview.info?.source
-    ? availableSizes(preview.info.source)
-    : preview.info?.size !== null && preview.info
-      ? availableSizes("custom")
-      : sizes;
-  const normalizedRoomId = roomId.trim();
-  const existingSize = preview.info?.size ?? null;
-  const effectiveSource =
-    existingSize !== null ? (preview.info?.source ?? "custom") : source;
+  const { size, setSize, roomId, setRoomId, userName, setUserName } =
+    preferences;
+  const content = getOccasion(settings.occasion);
+  const sizes = availableSizes(settings);
   const busy = joining || resuming;
+  const normalizedRoomId = roomId.trim();
+  const reservedRoom = isReservedRoomName(normalizedRoomId);
+  const existingSize = preview.info?.size ?? null;
   const effectiveSize = existingSize ?? size;
   const roomStatus = !normalizedRoomId
     ? UI.enterRoom
@@ -63,24 +55,38 @@ export default function LobbyPage({
     <>
       <main className="landing">
         <section className="hero">
-          <span className="eyebrow">{UI.heroEyebrow}</span>
+          <span className="eyebrow">{content.heroEyebrow}</span>
           <h1 tabIndex={-1}>
-            {UI.heroTitle}
+            {content.heroTitle}
             <br />
-            {UI.heroSubtitle} <em>{UI.bingo}</em>
+            {content.heroSubtitle} <em>{UI.bingo}</em>
           </h1>
-          <p className="hero-copy">{UI.heroCopy}</p>
-          <div className="festive-scene" aria-hidden="true">
-            <span className="scene-gift">{ICONS.gift}</span>
-            <span className="scene-tree">{ICONS.tree}</span>
-            <span className="scene-gift">{ICONS.gift}</span>
-            <span className="scene-star">{ICONS.sparkle}</span>
-          </div>
+          <p className="hero-copy">{content.heroCopy}</p>
+          <OccasionScene scene={content.icons.scene} />
         </section>
         <form className="join-card" onSubmit={onJoin}>
-          <span className="card-kicker">{UI.joinKicker}</span>
+          <span className="card-kicker">{content.joinKicker}</span>
           <h2>{UI.joinTitle}</h2>
           <p className="card-intro">{UI.joinIntro}</p>
+          <div className="settings-summary">
+            <p>
+              <strong>{UI.occasionLabel}:</strong>{" "}
+              <span>
+                {UI.currentSettings(content.name, sourceLabel(settings.source))}
+              </span>
+            </p>
+            <button
+              type="button"
+              className="secondary-button"
+              disabled={busy || existingSize !== null}
+              onClick={preferences.changeOccasion}
+            >
+              {UI.changeOccasion}
+            </button>
+            {existingSize !== null && (
+              <p className="card-note">{UI.roomLocked}</p>
+            )}
+          </div>
           <label className="field">
             {UI.nameLabel}
             <input
@@ -93,47 +99,13 @@ export default function LobbyPage({
               disabled={busy}
             />
           </label>
-          <p className="size-label" id="source-label">
-            {UI.sourceLabel}
-          </p>
-          <fieldset
-            className="size-options source-options"
-            aria-labelledby="source-label"
-          >
-            <button
-              className="size-option"
-              type="button"
-              disabled={busy || existingSize !== null}
-              aria-pressed={effectiveSource === "custom"}
-              onClick={() => setSource("custom")}
-            >
-              <strong>{UI.sourceCustom}</strong>
-            </button>
-            {/* TODO: Remove this temporary Marta option after the one-off game. */}
-            <button
-              className="size-option"
-              type="button"
-              disabled={
-                busy ||
-                existingSize !== null ||
-                availableSizes("marta").length === 0
-              }
-              aria-pressed={effectiveSource === "marta"}
-              onClick={() => setSource("marta")}
-            >
-              <strong>{UI.sourceMarta}</strong>
-            </button>
-          </fieldset>
-          {existingSize !== null && (
-            <p className="card-note">{UI.sourceLocked}</p>
-          )}
           <label className="field">
             {UI.roomLabel}
             <input
               value={roomId}
               onChange={(e) => setRoomId(e.target.value)}
               onBlur={preview.lookupNow}
-              placeholder={UI.roomPlaceholder}
+              placeholder={content.roomPlaceholder}
               required
               maxLength={MAX_ROOM_NAME_LENGTH}
               disabled={busy}
@@ -148,9 +120,7 @@ export default function LobbyPage({
                 className="size-option"
                 type="button"
                 key={s}
-                disabled={
-                  busy || existingSize !== null || !effectiveSizes.includes(s)
-                }
+                disabled={busy || existingSize !== null || !sizes.includes(s)}
                 aria-pressed={effectiveSize === s}
                 onClick={() => setSize(s)}
               >
@@ -181,7 +151,8 @@ export default function LobbyPage({
               busy ||
               !normalizedRoomId ||
               !userName.trim() ||
-              effectiveSizes.length === 0
+              reservedRoom ||
+              sizes.length === 0
             }
           >
             {busy
@@ -192,14 +163,15 @@ export default function LobbyPage({
                   ? UI.createRoom
                   : UI.createOrJoin}
           </button>
-          {effectiveSizes.length === 0 && (
+          {reservedRoom && <p className="form-error">{UI.roomNameReserved}</p>}
+          {sizes.length === 0 && (
             <p className="form-error">{UI.insufficientTexts}</p>
           )}
           <p className="card-note">{UI.joinNote}</p>
         </form>
       </main>
       <section className="how-it-works" aria-label={UI.instructionsLabel}>
-        {STEPS.map((step) => (
+        {content.steps.map((step) => (
           <div className="how-step" key={step.title}>
             <span className="step-icon" aria-hidden="true">
               {step.icon}

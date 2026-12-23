@@ -24,7 +24,7 @@ export const customTexts: string[] = [
   "Wybierz mi taki kawałek bez ości",
 ];
 
-// TODO: Temporary Marta-only pool; remove this source after the one-off game.
+// TODO(marta): Remove this temporary pool after the one-off game.
 export const forMarta: string[] = [
   "tekst 1",
   "tekst 2",

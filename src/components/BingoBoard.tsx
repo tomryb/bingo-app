@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { toast } from "react-hot-toast";
-import { ICONS, TILE_ICONS } from "../data/icons";
+import { ICONS } from "../data/icons";
 import { UI } from "../data/uiTexts";
 import { socket } from "../socket";
 import type { BoardAssignment } from "../types/bingo";
 import type { SetMarkRequest } from "../types/socket";
 import { findBingoLine } from "../utils/checkBingo";
+import { getOccasion } from "../utils/occasion";
 
 interface BingoBoardProps {
   board: BoardAssignment;
@@ -17,6 +18,8 @@ export default function BingoBoard({
   disabled = false,
 }: BingoBoardProps) {
   const { size, roomId, boardTexts } = board;
+  const content = getOccasion(board.occasion);
+  const tileIcons = content.icons.tiles;
   const [selected, setSelected] = useState<boolean[]>(
     () => board.selected ?? Array<boolean>(size * size).fill(false),
   );
@@ -105,7 +108,7 @@ export default function BingoBoard({
     <section className="board-panel" aria-label={UI.boardLabel}>
       <div className="board-heading">
         <div>
-          <h2>{UI.boardTitle}</h2>
+          <h2>{content.boardTitle}</h2>
           <p>{UI.boardIntro}</p>
         </div>
         <span className="board-count" aria-live="polite">
@@ -148,7 +151,7 @@ export default function BingoBoard({
               </span>
             )}
             <span className="tile-icon" aria-hidden="true">
-              {TILE_ICONS[i % TILE_ICONS.length]}
+              {tileIcons[i % tileIcons.length]}
             </span>
             <span className="tile-text">{text}</span>
           </button>

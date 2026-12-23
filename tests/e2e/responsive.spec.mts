@@ -1,50 +1,25 @@
 import { randomUUID } from "node:crypto";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { NOTIFICATION_UI } from "../../src/data/notificationFeedback.ts";
+import { OCCASIONS } from "../../src/data/occasions/index.ts";
 import { UI } from "../../src/data/uiTexts.ts";
 import {
   MAX_PLAYER_NAME_LENGTH,
   MAX_ROOM_NAME_LENGTH,
 } from "../../src/shared/limits.ts";
+import { expectLayoutFits, openLobby } from "./helpers.mts";
 
-async function expectLayoutFits(page: Page) {
-  const overflow = await page
-    .locator("main, .topbar, .notification-controls")
-    .evaluateAll((regions) => {
-      const viewport = document.documentElement.clientWidth;
-      return regions.flatMap((region) =>
-        [
-          region,
-          ...region.querySelectorAll(
-            "button, input, h1, h2, .bingo-grid, .player-chip",
-          ),
-        ]
-          .filter((element) => {
-            const bounds = element.getBoundingClientRect();
-            return (
-              bounds.width > 0 &&
-              (bounds.left < -1 ||
-                bounds.right > viewport + 1 ||
-                (element.tagName !== "INPUT" &&
-                  element.scrollWidth > element.clientWidth + 1))
-            );
-          })
-          .map((element) => `${element.tagName}.${element.className}`),
-      );
-    });
-  expect(overflow).toEqual([]);
-}
 for (const fontSize of [16, 32]) {
   test(`lobby, board and summary fit narrow screens with ${fontSize}px root text`, async ({
     page,
   }) => {
-    await page.goto("/");
+    await openLobby(page);
     await expect(page.getByLabel(UI.roomLabel, { exact: true })).toHaveValue(
       "",
     );
     await expect(
       page.getByLabel(UI.roomLabel, { exact: true }),
-    ).toHaveAttribute("placeholder", UI.roomPlaceholder);
+    ).toHaveAttribute("placeholder", OCCASIONS.christmas.roomPlaceholder);
     if (
       await page
         .getByRole("button", { name: NOTIFICATION_UI.vibrationOff })

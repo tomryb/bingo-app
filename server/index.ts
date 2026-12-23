@@ -20,10 +20,11 @@ const envGrace = Number.parseInt(process.env.RESUME_GRACE_MS ?? "", 10);
 if (
   Number.isFinite(envGrace) &&
   (envGrace < 0 || envGrace > MAX_RESUME_GRACE_MS)
-)
+) {
   throw new Error(
     `RESUME_GRACE_MS must be between 0 and ${MAX_RESUME_GRACE_MS}`,
   );
+}
 registerGameSockets(io, {
   resumeGraceMs: Number.isFinite(envGrace) ? envGrace : DEFAULT_RESUME_GRACE_MS,
 });

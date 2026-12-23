@@ -1,0 +1,118 @@
+/* Sylwester: navy, plum, gold and silver light. */
+:root[data-occasion="new-year"] {
+  --page-bg: #101a3d;
+  --bg-start: #1b2a5e;
+  --bg-mid: #101a3d;
+  --bg-end: #0c1330;
+  --glow-a: #8a63d255;
+  --glow-b: #f2cf6b24;
+
+  --page-text: #f6f4ff;
+  --muted: #b9c2e6;
+  --accent: #f2cf6b;
+  --focus: #f2cf6b;
+  --heading-soft: #dfe3f7;
+  --footer-ink: #a3aed8;
+  --secondary-ink: #f6f4ff;
+  --win-banner-ink: #ffe08a;
+  --panel-background: #ffffff0a;
+  --panel-border: #f2cf6b33;
+
+  --surface: #f6f4fb;
+  --ink: #1a2250;
+  --ink-muted: #545c84;
+  --option-ink: #2e3665;
+  --field-bg: #ffffff;
+  --field-border: #cdd1e6;
+  --field-focus: #4b3f9a;
+  --card-focus: #4b3f9a;
+  --kicker: #7a2d80;
+  --error: #a82a4a;
+  --stripe-a: #f2cf6b;
+  --stripe-b: #c9cde6;
+
+  --primary: #7a2d80;
+  --primary-hover: #67256c;
+  --primary-border: #571d5c;
+  --primary-shadow: #481750;
+  --primary-text: #f6f4fb;
+
+  --pressed-bg: #e6e2f6;
+  --pressed-border: #4b3f9a;
+  --pressed-ink: #2d2670;
+
+  --tile-bg-start: #ffffff;
+  --tile-bg-end: #e6e9f4;
+  --tile-border: #d1d6e8;
+  --tile-shadow: #a9b0cd;
+  --tile-ink: #1a2250;
+
+  --selected-bg-start: #6d2c82;
+  --selected-bg-end: #4f2275;
+  --selected-border: #c18be0;
+  --selected-shadow: #371657;
+  --selected-ink: #ffffff;
+
+  --win-bg-start: #ffe69a;
+  --win-bg-end: #e8b93e;
+  --win-border: #ffe69a;
+  --win-shadow: #a8801a;
+  --win-ink: #3f2d00;
+
+  --status-ok: #8de0b0;
+  --status-wait: #f2cf6b;
+}
+
+/* Confetti, stars and a thin firework burst, fading in from the top. */
+:root[data-occasion="new-year"] .app-shell::before {
+  background-color: color-mix(in srgb, var(--accent) 26%, transparent);
+  mask-image:
+    url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='260' height='260' viewBox='0 0 260 260'><g fill='black'><rect x='30' y='36' width='9' height='4' rx='1' transform='rotate(30 34 38)'/><rect x='150' y='24' width='9' height='4' rx='1' transform='rotate(-40 154 26)'/><rect x='214' y='120' width='9' height='4' rx='1' transform='rotate(60 218 122)'/><rect x='60' y='190' width='9' height='4' rx='1' transform='rotate(-20 64 192)'/><rect x='170' y='214' width='9' height='4' rx='1' transform='rotate(45 174 216)'/><circle cx='90' cy='70' r='2.5'/><circle cx='230' cy='54' r='2'/><circle cx='20' cy='150' r='2'/><circle cx='120' cy='240' r='2.5'/><circle cx='200' cy='180' r='2'/><path transform='translate(110 36)' d='M0-9L2.2-2.2 9 0 2.2 2.2 0 9-2.2 2.2-9 0-2.2-2.2z'/><path transform='translate(40 110) scale(.7)' d='M0-9L2.2-2.2 9 0 2.2 2.2 0 9-2.2 2.2-9 0-2.2-2.2z'/><path transform='translate(190 90) scale(.8)' d='M0-9L2.2-2.2 9 0 2.2 2.2 0 9-2.2 2.2-9 0-2.2-2.2z'/><path transform='translate(130 160) scale(1.2)' d='M0-9L2.2-2.2 9 0 2.2 2.2 0 9-2.2 2.2-9 0-2.2-2.2z'/></g><g stroke='black' stroke-width='1.4' stroke-linecap='round' fill='none' transform='translate(210 215)'><path d='M0-14V-26M0 14V26M-14 0H-26M14 0H26M-10-10L-18-18M10-10L18-18M-10 10L-18 18M10 10L18 18'/></g></svg>"),
+    linear-gradient(#000, transparent 85%);
+  mask-size:
+    260px 260px,
+    100% 100%;
+  mask-repeat: repeat, no-repeat;
+  mask-composite: intersect;
+}
+:root[data-occasion="new-year"] .brand-icon {
+  border-radius: 0.75rem;
+  box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+:root[data-occasion="new-year"] .eyebrow {
+  letter-spacing: 0.1875rem;
+}
+:root[data-occasion="new-year"] .hero h1 em {
+  text-shadow: 0 0 26px color-mix(in srgb, var(--accent) 50%, transparent);
+}
+:root[data-occasion="new-year"] .festive-scene {
+  padding-bottom: 0.375rem;
+  background: radial-gradient(
+    ellipse at 50% 100%,
+    color-mix(in srgb, var(--glow-a) 90%, transparent),
+    transparent 62%
+  );
+}
+:root[data-occasion="new-year"] .join-card {
+  border-radius: 1.125rem;
+}
+:root[data-occasion="new-year"] .join-card::before {
+  height: 0.375rem;
+  border-radius: 0.25rem;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--stripe-a) 18%,
+    var(--stripe-b) 50%,
+    var(--stripe-a) 82%,
+    transparent
+  );
+}
+:root[data-occasion="new-year"] .summary-trophy {
+  filter: drop-shadow(
+    0 0 22px color-mix(in srgb, var(--accent) 55%, transparent)
+  );
+}
+:root[data-occasion="new-year"] .sample-list li {
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+}

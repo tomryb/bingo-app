@@ -4,9 +4,9 @@
   min-height: 100dvh;
   overflow: hidden;
   background:
-    radial-gradient(ellipse at 85% 12%, #33715a55, transparent 45%),
-    radial-gradient(ellipse at 4% 85%, #a62e3630, transparent 45%),
-    linear-gradient(140deg, #123f34, #092d27 55%, #09251f);
+    radial-gradient(ellipse at 85% 12%, var(--glow-a), transparent 45%),
+    radial-gradient(ellipse at 4% 85%, var(--glow-b), transparent 45%),
+    linear-gradient(140deg, var(--bg-start), var(--bg-mid) 55%, var(--bg-end));
   position: relative;
 }
 .app-shell::before {
@@ -14,10 +14,6 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  opacity: 0.18;
-  background-image: radial-gradient(#fff8e9 1px, transparent 1px);
-  background-size: 37px 37px;
-  mask-image: linear-gradient(#000, transparent 80%);
 }
 .page-wrap {
   max-width: 75rem;
@@ -33,7 +29,7 @@
   justify-content: space-between;
   gap: 1rem;
   padding-bottom: 1.5rem;
-  border-bottom: 1px solid #efcb8329;
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 16%, transparent);
 }
 .brand {
   min-width: 0;
@@ -50,8 +46,8 @@
   place-items: center;
   width: 3rem;
   height: 3rem;
-  background: #ffffff0b;
-  border: 1px solid #efcb8340;
+  background: color-mix(in srgb, var(--page-text) 4.3%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
   border-radius: 0.9375rem;
   font-size: 1.875rem;
 }
@@ -62,7 +58,7 @@
 }
 .brand small {
   display: block;
-  color: var(--gold);
+  color: var(--accent);
   font-size: 0.625rem;
   text-transform: uppercase;
   letter-spacing: 0.1875rem;
@@ -77,16 +73,16 @@
   flex-shrink: 0;
   width: 0.4375rem;
   height: 0.4375rem;
-  background: #e5ae71;
+  background: var(--status-wait);
   border-radius: 50%;
 }
 .connection.is-connected .status-dot {
-  background: #8ed3a0;
-  box-shadow: 0 0 0 4px #8ed3a014;
+  background: var(--status-ok);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--status-ok) 8%, transparent);
 }
 .page-footer {
   text-align: center;
-  color: #a4bbad;
+  color: var(--footer-ink);
   font-size: 0.6875rem;
   padding: 1.4375rem 0 5rem;
   letter-spacing: 0.03125rem;

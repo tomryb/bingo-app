@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node --import tsx --test tests/board.test.ts tests/gameFlow.test.mts",
+    "test": "node --import tsx --test tests/board.test.ts tests/gameFlow.test.mts tests/roomSettings.test.mts tests/resume.test.mts",
     "start": "tsx index.ts",
     "dev": "nodemon --exec tsx index.ts"
   },
@@ -19,8 +19,11 @@
   },
   "devDependencies": {
     "@types/express": "^5.0.6",
-    "@types/node": "^26.6.6",
-    "nodemon": "^3.1.14",
+    "@types/node": "^26.6.12",
+    "nodemon": "3.1.11",
     "typescript": "~7.0.2"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
   }
 }

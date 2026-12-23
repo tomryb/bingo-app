@@ -5,7 +5,7 @@ export interface StoredSession {
   token: string;
 }
 
-function valid(value: unknown): value is StoredSession {
+function isStoredSession(value: unknown): value is StoredSession {
   return (
     typeof value === "object" &&
     value !== null &&
@@ -17,9 +17,9 @@ function valid(value: unknown): value is StoredSession {
 export function readStoredSession(): StoredSession | null {
   try {
     const raw = localStorage.getItem(KEY);
-    if (!raw) return null;
-    const parsed: unknown = JSON.parse(raw);
-    if (valid(parsed)) return parsed;
+    if (raw === null) return null;
+    const value: unknown = JSON.parse(raw);
+    if (isStoredSession(value)) return value;
     localStorage.removeItem(KEY);
   } catch (error) {
     console.warn("Could not read the bingo session", error);

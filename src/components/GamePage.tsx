@@ -1,6 +1,7 @@
 import { ICONS } from "../data/icons";
 import { UI } from "../data/uiTexts";
-import type { BoardAssignment, PlayerIdentity } from "../types/bingo";
+import type { BoardAssignment, RoomPlayer } from "../types/bingo";
+import { getOccasion } from "../utils/occasion";
 import BingoBoard from "./BingoBoard";
 import CopyRoomButton from "./CopyRoomButton";
 
@@ -8,8 +9,9 @@ interface GamePageProps {
   board: BoardAssignment;
   boardKey: string;
   userName: string;
-  players: PlayerIdentity[];
+  players: RoomPlayer[];
   selfId: string | undefined;
+  /** True while the connection is lost and the game awaits a resume. */
   offline: boolean;
   onLeave: () => void;
 }
@@ -23,6 +25,7 @@ export default function GamePage({
   offline,
   onLeave,
 }: GamePageProps) {
+  const content = getOccasion(board.occasion);
   function preview(text: string) {
     return text.length > 54 ? `${text.slice(0, 54)}…` : text;
   }
@@ -31,12 +34,12 @@ export default function GamePage({
     <main>
       <div className="room-heading">
         <div>
-          <span className="eyebrow">{UI.gameEyebrow}</span>
+          <span className="eyebrow">{content.gameEyebrow}</span>
           <h1 tabIndex={-1}>
             {UI.roomPrefix} {board.roomId}
           </h1>
-          <p className="room-subtitle">{UI.greeting(userName.trim())}</p>
-          <CopyRoomButton roomId={board.roomId} />
+          <p className="room-subtitle">{content.greeting(userName.trim())}</p>
+          <CopyRoomButton roomId={board.roomId} occasion={board.occasion} />
         </div>
         <button type="button" className="secondary-button" onClick={onLeave}>
           {UI.leave}
@@ -44,7 +47,8 @@ export default function GamePage({
       </div>
       {offline && (
         <div className="offline-banner" role="status">
-          {UI.connectionLost}
+          <span aria-hidden="true">{content.icons.offline}</span>{" "}
+          {UI.offlineBanner}
         </div>
       )}
       <div className="game-layout">
@@ -52,7 +56,7 @@ export default function GamePage({
         <aside className="game-sidebar">
           <section className="sidebar-card">
             <h2>
-              {UI.playersPrefix} ({players.length})
+              {content.playersTitle} ({players.length})
             </h2>
             <ul className="player-list">
               {players.map((player) => (
@@ -62,11 +66,16 @@ export default function GamePage({
                 >
                   <details>
                     <summary
-                      className="player-chip"
+                      className={`player-chip${player.offline ? " is-offline" : ""}`}
                       aria-label={UI.showPlayerTiles(player.user)}
                     >
                       <span className="player-avatar" aria-hidden="true">
                         {player.user.charAt(0).toUpperCase()}
+                        {player.offline && (
+                          <span className="player-status">
+                            {content.icons.offline}
+                          </span>
+                        )}
                       </span>
                       <span className="player-name">
                         {player.user}
@@ -81,7 +90,7 @@ export default function GamePage({
                       <span className="player-marks-label">
                         {UI.markedTiles}
                       </span>
-                      {player.markedTexts?.length ? (
+                      {player.markedTexts.length ? (
                         <ul>
                           {player.markedTexts.map((text) => (
                             <li key={text}>{preview(text)}</li>
@@ -98,9 +107,9 @@ export default function GamePage({
           </section>
           <section className="sidebar-card">
             <span className="sidebar-ornament" aria-hidden="true">
-              {ICONS.gift}
+              {content.icons.sidebar}
             </span>
-            <h2>{UI.helpTitle}</h2>
+            <h2>{content.helpTitle}</h2>
             <p>{UI.helpCopy}</p>
           </section>
         </aside>

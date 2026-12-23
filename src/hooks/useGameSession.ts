@@ -6,7 +6,6 @@ import {
   useSyncExternalStore,
 } from "react";
 import { toast } from "react-hot-toast";
-import { ICONS } from "../data/icons";
 import type { FeedbackKind } from "../data/notificationFeedback";
 import { UI } from "../data/uiTexts";
 import {
@@ -21,18 +20,21 @@ import { socket } from "../socket";
 import type {
   BoardAssignment,
   BoardSize,
-  PlayerIdentity,
+  RoomPlayer,
   RoundSummary,
-  TextSource,
 } from "../types/bingo";
+import type { RoomSettings } from "../types/occasion";
 import type {
   MarkNotification,
   ResumeResult,
   RoundReadiness,
 } from "../types/socket";
 import { isValidBoardAssignment } from "../utils/boardAssignment";
+import { activeIcons, getOccasion, sourceLabel } from "../utils/occasion";
+import { usePlayerNotices } from "./usePlayerNotices";
 
 const RESUME_TIMEOUT_MS = 8000;
+const MAX_RESUME_ATTEMPTS = 2;
 
 function subscribeConnection(onChange: () => void) {
   socket.on("connect", onChange);
@@ -43,16 +45,15 @@ function subscribeConnection(onChange: () => void) {
   };
 }
 
-interface JoinRequest {
+interface JoinRequest extends RoomSettings {
   roomId: string;
   size: BoardSize;
   user: string;
-  source: TextSource;
 }
 
 export function useGameSession(
   onSizeAssigned: (size: BoardSize) => void,
-  onSourceAssigned: (source: TextSource) => void,
+  onSettingsAssigned: (settings: RoomSettings) => void,
   signal: (kind: FeedbackKind) => void,
 ) {
   const connected = useSyncExternalStore(
@@ -62,13 +63,18 @@ export function useGameSession(
   const [board, setBoard] = useState<BoardAssignment | null>(null);
   const [boardEpoch, setBoardEpoch] = useState(0);
   const [summary, setSummary] = useState<RoundSummary | null>(null);
-  const [players, setPlayers] = useState<PlayerIdentity[]>([]);
+  const [players, setPlayers] = useState<RoomPlayer[]>([]);
   const [readiness, setReadiness] = useState<
     Pick<RoundReadiness, "ready" | "members">
-  >({ ready: [], members: [] });
+  >({
+    ready: [],
+    members: [],
+  });
   const [joining, setJoining] = useState(false);
+  // True while a started game waits for the connection to return.
   const [offline, setOffline] = useState(false);
   const [resuming, setResuming] = useState(false);
+  // Socket.IO may deliver the next event before React commits the previous update.
   const activeBoard = useRef<BoardAssignment | null>(null);
   const pendingJoin = useRef<(JoinRequest & { joinRequestId: string }) | null>(
     null,
@@ -83,12 +89,16 @@ export function useGameSession(
   const session = useRef<StoredSession | null>(initialSession);
   const resumeInFlight = useRef(false);
   const resumeRun = useRef(0);
+  const resumeAttempts = useRef(0);
+  const attemptResumeRef = useRef<() => void>(() => {});
 
   const rememberSession = useCallback((next: StoredSession | null) => {
     session.current = next;
     writeStoredSession(next);
   }, []);
 
+  // The token lets the server free the seat even when the leave is sent
+  // from a new connection (the player left while the connection was lost).
   const emitLeave = useCallback((roomId: string, token?: string) => {
     const secret =
       token ??
@@ -128,13 +138,13 @@ export function useGameSession(
         toast.error(UI.invalidBoard);
         return;
       }
+      onSettingsAssigned(resumed);
       onSizeAssigned(resumed.size);
-      onSourceAssigned(resumed.source);
       activeBoard.current = resumed;
       roundFinished.current = result.summary !== null;
       rememberSession({ roomId: resumed.roomId, token: resumed.sessionToken });
       setBoard(resumed);
-      setBoardEpoch((value) => value + 1);
+      setBoardEpoch((epoch) => epoch + 1);
       setSummary(result.summary);
       setReadiness(
         result.readiness
@@ -145,7 +155,7 @@ export function useGameSession(
       toast.dismiss("connection-lost");
       if (hadBoard) toast.success(UI.resumed);
     },
-    [emitLeave, onSizeAssigned, onSourceAssigned, rememberSession, reset],
+    [onSettingsAssigned, onSizeAssigned, reset, rememberSession, emitLeave],
   );
 
   const attemptResume = useCallback(() => {
@@ -160,32 +170,50 @@ export function useGameSession(
         "resume-session",
         { roomId: stored.roomId, token: stored.token },
         (error, result) => {
+          // A connection loss invalidates the run; the next "connect" starts a new one.
           if (run !== resumeRun.current) return;
           resumeInFlight.current = false;
           setResuming(false);
           if (session.current?.token !== stored.token) return;
-          if (error) {
-            setOffline(true);
-            toast.error(UI.connectionLost, { id: "connection-lost" });
+          if (error && resumeAttempts.current < MAX_RESUME_ATTEMPTS) {
+            // A late answer does not mean the session is gone: the server may
+            // already hold the seat for this connection, and resuming is idempotent.
+            resumeAttempts.current += 1;
+            attemptResumeRef.current();
             return;
           }
-          if (!result?.ok) {
+          if (error || !result?.ok) {
             const hadBoard = activeBoard.current !== null;
+            // Without an answer the seat may still exist; free it explicitly.
+            if (error) emitLeave(stored.roomId, stored.token);
             reset();
             if (hadBoard) toast.error(UI.sessionExpired);
             return;
           }
+          resumeAttempts.current = 0;
           applyResumed(result, activeBoard.current !== null);
         },
       );
-  }, [applyResumed, reset]);
+  }, [applyResumed, reset, emitLeave]);
+
+  usePlayerNotices(activeBoard, signal);
+
+  useEffect(() => {
+    attemptResumeRef.current = attemptResume;
+  }, [attemptResume]);
 
   useEffect(() => {
     if (socket.connected) attemptResume();
   }, [attemptResume]);
 
   useEffect(() => {
-    const onConnect = () => attemptResume();
+    const roomIcons = () => activeIcons(activeBoard.current);
+    const inActiveRoom = (event: { roomId: string }) =>
+      event.roomId === activeBoard.current?.roomId;
+    const onConnect = () => {
+      resumeAttempts.current = 0;
+      attemptResume();
+    };
     const onDisconnect = (reason: string) => {
       const hadActiveBoard = activeBoard.current !== null;
       finishJoin();
@@ -197,6 +225,7 @@ export function useGameSession(
           setOffline(true);
           toast.error(UI.connectionLost, { id: "connection-lost" });
         }
+        // The server closed the connection; Socket.IO will not retry on its own.
         if (reason === "io server disconnect") socket.connect();
         return;
       }
@@ -227,49 +256,70 @@ export function useGameSession(
         toast.error(UI.invalidBoard);
         return;
       }
+      onSettingsAssigned(assignment);
       onSizeAssigned(assignment.size);
-      onSourceAssigned(assignment.source);
-      if (request && assignment.size !== request.size)
-        toast(UI.sizeAdjusted(assignment.size), { icon: ICONS.bell });
-      if (assignment.sessionToken)
+      if (request && assignment.size !== request.size) {
+        toast(UI.sizeAdjusted(assignment.size), {
+          icon: getOccasion(assignment.occasion).icons.notice,
+        });
+      }
+      if (assignment.sessionToken) {
         rememberSession({
           roomId: assignment.roomId,
           token: assignment.sessionToken,
         });
+      }
       activeBoard.current = assignment;
       roundFinished.current = false;
       setBoard(assignment);
       setSummary(null);
       setReadiness({ ready: [], members: [] });
-      setOffline(false);
     };
     const onJoinRejected = ({
       reason,
       joinRequestId,
       serverTextsVersion,
+      roomSettings,
     }: {
       reason: string;
       joinRequestId?: string;
       serverTextsVersion?: string;
+      roomSettings?: RoomSettings;
     }) => {
       if (joinRequestId && joinRequestId !== pendingJoin.current?.joinRequestId)
         return;
+      const request = pendingJoin.current;
       finishJoin();
+      if (reason === "room-settings-changed" && roomSettings) {
+        onSettingsAssigned(roomSettings);
+        toast(
+          UI.roomSettingsChanged(
+            getOccasion(roomSettings.occasion).name,
+            sourceLabel(roomSettings.source),
+          ),
+          { icon: getOccasion(roomSettings.occasion).icons.notice },
+        );
+        return;
+      }
       toast.error(
         reason === "name-taken"
           ? UI.nameTaken
-          : reason === "not-enough-texts"
-            ? UI.notEnoughTexts
-            : reason === "source-changed"
-              ? UI.sourceChanged
+          : reason === "room-name-reserved"
+            ? UI.roomNameReserved
+            : reason === "not-enough-texts"
+              ? UI.notEnoughTexts
               : reason === "texts-version-mismatch"
                 ? UI.versionMismatch
-                : UI.joinError,
+                : reason === "client-outdated"
+                  ? UI.clientOutdated
+                  : UI.joinError,
       );
-      if (reason === "texts-version-mismatch")
+      if (reason === "texts-version-mismatch" && request) {
         console.warn("Client and server text versions do not match", {
+          client: poolVersion(request),
           server: serverTextsVersion ?? "unknown",
         });
+      }
     };
     const onRequestRejected = ({
       event,
@@ -288,22 +338,16 @@ export function useGameSession(
       }
       toast.error(UI.requestRejected, { id: "request-rejected" });
     };
-    const onRoomState = (state: {
-      roomId: string;
-      players: PlayerIdentity[];
-    }) => {
-      if (state.roomId === activeBoard.current?.roomId)
-        setPlayers(state.players);
+    const onRoomState = (state: { roomId: string; players: RoomPlayer[] }) => {
+      if (inActiveRoom(state)) setPlayers(state.players);
     };
     const isCurrentRound = (event: { roomId: string; roundId: string }) =>
       event.roomId === activeBoard.current?.roomId &&
       event.roundId === activeBoard.current?.roundId;
     const onRoundEnded = (result: RoundSummary) => {
-      if (!isCurrentRound(result)) return;
-      const wasFinished = roundFinished.current;
+      if (!isCurrentRound(result) || roundFinished.current) return;
       roundFinished.current = true;
       setSummary(result);
-      if (wasFinished) return;
       toast.success(
         `${playerMessage(result.winner.user, "win")} — ${UI.bingo}`,
       );
@@ -316,33 +360,23 @@ export function useGameSession(
       if (!isCurrentRound(event) || roundFinished.current) return;
       toast(
         `${playerMessage(event.user, event.marked ? "mark" : "unmark")}: "${event.text}"`,
-        { icon: event.marked ? ICONS.bell : ICONS.snowflake },
+        {
+          icon: event.marked ? roomIcons().mark : roomIcons().unmark,
+        },
       );
       signal("mark");
     };
-    const onUserJoined = (event: PlayerIdentity & { roomId: string }) => {
-      if (
-        event.roomId !== activeBoard.current?.roomId ||
-        event.id === socket.id
-      )
-        return;
-      toast.success(playerMessage(event.user, "join"), { icon: ICONS.wave });
-    };
-    const onUserLeft = (event: PlayerIdentity & { roomId: string }) => {
-      if (event.roomId !== activeBoard.current?.roomId) return;
-      toast(playerMessage(event.user, "leave"), { icon: ICONS.wave });
-    };
     const onSessionReplaced = (notice: { roomId: string }) => {
-      if (notice.roomId !== activeBoard.current?.roomId) return;
+      if (!inActiveRoom(notice)) return;
       reset();
       toast.error(UI.sessionReplaced);
     };
+    // Mobile browsers may stop reconnecting while the page is in the background.
     const reconnectWhenVisible = () => {
       if (document.visibilityState !== "visible") return;
       if (socket.connected) attemptResume();
       else socket.connect();
     };
-
     socket.on("connect", onConnect);
     socket.on("disconnect", onDisconnect);
     socket.on("connect_error", onConnectError);
@@ -353,8 +387,6 @@ export function useGameSession(
     socket.on("round-ended", onRoundEnded);
     socket.on("round-ready", onRoundReady);
     socket.on("mark", onMark);
-    socket.on("user-joined", onUserJoined);
-    socket.on("user-left", onUserLeft);
     socket.on("session-replaced", onSessionReplaced);
     document.addEventListener("visibilitychange", reconnectWhenVisible);
     window.addEventListener("pageshow", reconnectWhenVisible);
@@ -371,8 +403,6 @@ export function useGameSession(
       socket.off("round-ended", onRoundEnded);
       socket.off("round-ready", onRoundReady);
       socket.off("mark", onMark);
-      socket.off("user-joined", onUserJoined);
-      socket.off("user-left", onUserLeft);
       socket.off("session-replaced", onSessionReplaced);
       document.removeEventListener("visibilitychange", reconnectWhenVisible);
       window.removeEventListener("pageshow", reconnectWhenVisible);
@@ -380,14 +410,14 @@ export function useGameSession(
       window.removeEventListener("online", reconnectWhenVisible);
     };
   }, [
-    attemptResume,
-    emitLeave,
-    finishJoin,
     onSizeAssigned,
-    onSourceAssigned,
-    rememberSession,
+    onSettingsAssigned,
     reset,
     signal,
+    finishJoin,
+    attemptResume,
+    emitLeave,
+    rememberSession,
   ]);
 
   useEffect(() => () => clearJoinTimer(), [clearJoinTimer]);
@@ -418,7 +448,7 @@ export function useGameSession(
     }, 8000);
     socket.emit("join-room", {
       ...normalized,
-      textsVersion: poolVersion(normalized.source),
+      textsVersion: poolVersion(normalized),
     });
   }
 
